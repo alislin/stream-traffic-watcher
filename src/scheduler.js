@@ -4,7 +4,7 @@ import { loadConfig, getEnabledConfigs } from "./config.js";
 import { DataStore } from "./dataStore.js";
 import "./panels/index.js";
 import { PanelRegistry } from "./panels/registry.js";
-import fetch from "node-fetch";
+import { fetchData } from "./api.js";
 
 /**
  * 配置调度器
@@ -123,7 +123,7 @@ export class Scheduler {
 
     try {
       // 发送请求获取数据
-      const responseData = await this.fetchData(request);
+      const responseData = await fetchData(request, { logger: this.logger });
 
       if (!responseData) {
         this.logger.error(`获取数据失败 [${id}]`);
@@ -202,40 +202,6 @@ export class Scheduler {
       this.logger.log(`任务执行完成 [${id}]`);
     } catch (error) {
       this.logger.error(`任务执行错误 [${id}]:`, error);
-    }
-  }
-
-  /**
-   * 获取数据
-   * @param {object} requestConfig - 请求配置
-   * @returns {object|null} 响应数据
-   */
-  async fetchData(requestConfig) {
-    const { method = "GET", url, headers = {}, body } = requestConfig;
-
-    try {
-      const options = {
-        method,
-        headers: {
-          "Content-Type": "application/json",
-          ...headers,
-        },
-      };
-
-      if (body && ["POST", "PUT", "PATCH"].includes(method)) {
-        options.body = body;
-      }
-
-      const response = await fetch(url, options);
-
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-      }
-
-      return await response.json();
-    } catch (error) {
-      this.logger.error("获取数据失败:", error.message);
-      return null;
     }
   }
 

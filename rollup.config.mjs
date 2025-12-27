@@ -7,6 +7,7 @@ export default {
   input: {
     server: 'server.js',
     app: 'app.js',
+    utils: 'src/utils.js',
   },
   output: {
     dir: 'dist',
@@ -33,7 +34,8 @@ export default {
     },
     copy({
       targets: [
-        { src: 'index.html', dest: 'dist' }
+        { src: 'index.html', dest: 'dist' },
+        { src: 'settings.html', dest: 'dist' }
       ]
     }),
     {
