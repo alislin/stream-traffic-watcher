@@ -1,6 +1,6 @@
 {
     "name": "stream-traffic-watcher",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "description": "stream traffic watcher",
     "main": "electron-starter.js",
     "type": "module",
