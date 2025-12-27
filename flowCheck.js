@@ -5,7 +5,7 @@ import fs from "fs";
 import path from "path";
 
 export function flowCheck(url_opt) {
-  const { urlFile, dataPath, onStart, onFinish } = url_opt ?? {};
+  const { urlFile, dataPath = ".", onStart, onFinish } = url_opt ?? {};
   // 检查 /data 目录是否存在，如果不存在则创建
   const dataDir = "data";
   if (!fs.existsSync(dataDir)) {
@@ -15,11 +15,11 @@ export function flowCheck(url_opt) {
   let API_URL =
     "https://flow.net/members/getbwcounter.php?id=998706&id=d7e932de-eb68-4c00-8e90-63b420e0824c"; // 默认值
   const DATA_FILE =
-    path.join(dataPath, "data", "data.json") ?? "data/data.json";
+    path.join(dataPath, "data", "data.json");
   const DAILY_DATA_FILE_PREFIX =
-    path.join(dataPath, "data", "daily-data-") ?? "data/daily-data-";
+    path.join(dataPath, "data", "daily-data-");
   const DAILY_DATA_FILE_RECENT =
-    path.join(dataPath, "data", "daily-data.json") ?? "data/daily-data.json";
+    path.join(dataPath, "data", "daily-data.json");
 
   // 从命令行参数或文件中获取 API URL
   function getApiUrl(opt) {

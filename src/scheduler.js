@@ -1,5 +1,7 @@
 // src/scheduler.js - 调度器模块
 import cron from "node-cron";
+import fs from "fs";
+import path from "path";
 import { loadConfig, getEnabledConfigs } from "./config.js";
 import { DataStore } from "./dataStore.js";
 import "./panels/index.js";
@@ -19,6 +21,48 @@ export class Scheduler {
     this.dataStore = new DataStore(this.dataPath);
     this.tasks = new Map(); // configId -> task
     this.onUpdate = options.onUpdate || (() => {});
+  }
+
+  /**
+   * 同步历史数据（从旧结构到新结构）
+   * @param {string} configId - 配置 ID
+   */
+  syncHistoryData(configId) {
+    const legacyDailyDataPath = path.join(this.dataPath, "daily-data.json");
+    const legacyDailyData202512Path = path.join(this.dataPath, "daily-data-202512.json");
+
+    // 尝试加载旧数据
+    let legacyData = null;
+
+    // 首先尝试 2024/12 的数据文件
+    if (fs.existsSync(legacyDailyData202512Path)) {
+      try {
+        legacyData = JSON.parse(fs.readFileSync(legacyDailyData202512Path, "utf-8"));
+        this.logger.log(`从 ${legacyDailyData202512Path} 加载旧数据`);
+      } catch (error) {
+        this.logger.error("加载旧数据失败:", error);
+      }
+    }
+
+    // 如果没有 2024/12 数据，尝试 daily-data.json
+    if (!legacyData && fs.existsSync(legacyDailyDataPath)) {
+      try {
+        legacyData = JSON.parse(fs.readFileSync(legacyDailyDataPath, "utf-8"));
+        this.logger.log(`从 ${legacyDailyDataPath} 加载旧数据`);
+      } catch (error) {
+        this.logger.error("加载旧数据失败:", error);
+      }
+    }
+
+    if (legacyData) {
+      // 同步到新结构
+      this.dataStore.saveDailyData(configId, {
+        used: legacyData["2025-12-27"]?.bw_counter_b || 0,
+        dailyDelta: legacyData["2025-12-27"]?.daily_usage_b || 0,
+        hourlyDelta: 0,
+      });
+      this.logger.log(`已同步历史数据到 [${configId}]`);
+    }
   }
 
   /**
@@ -66,6 +110,10 @@ export class Scheduler {
       });
       if (defaultConfig.configs?.length > 0) {
         this.scheduleConfig(defaultConfig.configs[0]);
+        // 同步历史数据
+        this.syncHistoryData(defaultConfig.configs[0].id);
+        // 启动后立即执行一次任务
+        this.runTask(defaultConfig.configs[0]);
       }
       return;
     }
@@ -73,6 +121,17 @@ export class Scheduler {
     const enabledConfigs = getEnabledConfigs(config);
     enabledConfigs.forEach((cfg) => {
       this.scheduleConfig(cfg);
+    });
+
+    // 同步历史数据并启动后立即执行任务
+    enabledConfigs.forEach((cfg) => {
+      // 同步历史数据（如果还没有今日数据）
+      const recentDataPath = this.dataStore.getRecentDailyDataPath(cfg.id);
+      if (!fs.existsSync(recentDataPath)) {
+        this.syncHistoryData(cfg.id);
+      }
+      // 启动后立即执行一次任务
+      this.runTask(cfg);
     });
   }
 
@@ -246,7 +305,5 @@ export class Scheduler {
     }
   }
 }
-
-import fs from "fs";
 
 export default Scheduler;

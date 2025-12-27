@@ -172,11 +172,29 @@ export function calculateDelta(currentValue, previousValue, resetThreshold = 0) 
  */
 export function calculateTrafficHealth(used, limit, resetDay) {
   const now = new Date();
-  const currentDay = now.getDate();
   const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
 
-  // 时间进度：本月已过天数 / 月总天数
-  const timeProgress = (currentDay / daysInMonth) * 100;
+  // 时间进度：周期已过天数 / 周期总天数
+  // 周期从 resetDay 开始，到下月 resetDay 结束
+  const currentDayOfMonth = now.getDate();
+  const daysInCurrentMonth = daysInMonth;
+
+  // 计算周期开始日到当前日期的天数（已过天数）
+  let daysPassed;
+  if (currentDayOfMonth >= resetDay) {
+    // 当前日期在重置日之后，周期已开始
+    daysPassed = currentDayOfMonth - resetDay;
+  } else {
+    // 当前日期在重置日之前，周期从上月开始
+    const daysInPreviousMonth = new Date(now.getFullYear(), now.getMonth(), 0).getDate();
+    daysPassed = daysInPreviousMonth - resetDay + currentDayOfMonth;
+  }
+
+  // 计算周期总天数
+  const cycleTotalDays = (daysInCurrentMonth - resetDay) + resetDay; // 本月剩余天数 + 下月重置日天数
+
+  // 时间进度 = 已过天数 / 周期总天数
+  const timeProgress = cycleTotalDays > 0 ? (daysPassed / cycleTotalDays) * 100 : 0;
 
   // 计算健康指数
   let health = 100; // 默认 100%
