@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>流量监控 - 配置</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css"
+        integrity="sha512-9usAa10IRO0HhonpyAIVpjrylPvoDwiPUiKdWk5t3PyolY1cOd4DSE0Ga+ri4AuTroPR5aQvXU9xC6qOPnzFeg=="
+        crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <style>
+        :root {
+            --primary-color: #0277bd;
+            --success-color: #4caf50;
+            --warning-color: #ff9800;
+            --error-color: #f44336;
+            --bg-color: #e0f7fa;
+            --card-bg: #ffffff;
+            --border-color: #b2ebf2;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', sans-serif;
+            background-color: var(--bg-color);
+            color: #212121;
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+            box-sizing: border-box;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        h1, h2 {
+            color: var(--primary-color);
+            text-align: center;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .back-btn {
+            padding: 8px 16px;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+
+        .btn-primary {
+            background-color: var(--primary-color);
+            color: white;
+        }
+
+        .btn-success {
+            background-color: var(--success-color);
+            color: white;
+        }
+
+        .btn-danger {
+            background-color: var(--error-color);
+            color: white;
+        }
+
+        .btn-secondary {
+            background-color: #9e9e9e;
+            color: white;
+        }
+
+        .btn:hover {
+            opacity: 0.8;
+            transform: scale(1.05);
+        }
+
+        .config-list {
+            display: grid;
+            gap: 15px;
+        }
+
+        .config-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 15px;
+            transition: all 0.3s;
+        }
+
+        .config-card:hover {
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .config-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .config-name {
+            font-size: 18px;
+            font-weight: bold;
+            color: var(--primary-color);
+        }
+
+        .config-status {
+            padding: 5px 10px;
+            border-radius: 15px;
+            font-size: 12px;
+        }
+
+        .status-enabled {
+            background-color: #e8f5e9;
+            color: #2e7d32;
+        }
+
+        .status-disabled {
+            background-color: #ffebee;
+            color: #c62828;
+        }
+
+        .config-details {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 10px;
+            font-size: 14px;
+            color: #616161;
+        }
+
+        .config-details .url-field {
+            grid-column: 1 / -1;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .config-actions {
+            margin-top: 15px;
+            display: flex;
+            gap: 10px;
+        }
+
+        /* 拖拽样式 */
+        .config-card {
+            cursor: move;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .config-card:hover {
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+        }
+
+        .config-card.dragging {
+            opacity: 0.5;
+            transform: scale(1.02);
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.2);
+        }
+
+        .config-card.drag-over {
+            border-top: 3px solid var(--primary-color);
+        }
+
+        /* 模态框 */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+        }
+
+        .modal.show {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-content {
+            background: var(--card-bg);
+            border-radius: 10px;
+            padding: 20px;
+            max-width: 800px;
+            width: 90%;
+            max-height: 85vh;
+            overflow-y: auto;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            margin: 0;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .modal-close {
+            font-size: 24px;
+            cursor: pointer;
+            color: #9e9e9e;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #424242;
+        }
+
+        .form-input, .form-select, .form-textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #bdbdbd;
+            border-radius: 5px;
+            font-size: 14px;
+            box-sizing: border-box;
+        }
+
+        .form-textarea {
+            min-height: 100px;
+            resize: vertical;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+        }
+
+        .field-mapping {
+            background: #f5f5f5;
+            padding: 10px;
+            border-radius: 5px;
+            margin-bottom: 10px;
+        }
+
+        .field-mapping-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .field-row {
+            display: grid;
+            grid-template-columns: 150px 1fr 100px;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 5px;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 5px;
+        }
+
+        .status-success { background-color: var(--success-color); }
+        .status-error { background-color: var(--error-color); }
+        .status-warning { background-color: var(--warning-color); }
+
+        .websocket-status {
+            position: fixed;
+            top: 10px;
+            right: 10px;
+            padding: 5px 10px;
+            background: white;
+            border-radius: 5px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .import-export {
+            margin-bottom: 20px;
+            padding: 15px;
+            background: var(--card-bg);
+            border-radius: 8px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="header-left">
+                <a href="/" class="btn btn-secondary back-btn">
+                    <i class="fas fa-arrow-left"></i> 返回
+                </a>
+                <h1 style="margin:0;"><i class="fas fa-cog"></i> 配置管理</h1>
+            </div>
+            <div>
+                <button class="btn btn-primary" onclick="showImportModal()">
+                    <i class="fas fa-file-import"></i> 导入
+                </button>
+                <button class="btn btn-secondary" onclick="exportConfigs()">
+                    <i class="fas fa-file-export"></i> 导出
+                </button>
+                <button class="btn btn-success" onclick="showEditorModal()">
+                    <i class="fas fa-plus"></i> 新增配置
+                </button>
+            </div>
+        </div>
+
+        <div class="websocket-status">
+            <span id="ws-icon"><i class="fas fa-circle status-success"></i></span>
+            <span id="ws-text">已连接</span>
+        </div>
+
+        <div id="config-list" class="config-list">
+            <!-- 配置列表将在这里渲染 -->
+        </div>
+    </div>
+
+    <!-- 配置编辑器模态框 -->
+    <div id="editor-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modal-title">新增配置</h2>
+                <span class="modal-close" onclick="closeEditorModal()">&times;</span>
+            </div>
+            <form id="config-form" onsubmit="saveConfig(event)">
+                <input type="hidden" id="config-id">
+                <input type="hidden" id="config-original-id">
+
+                <div class="form-group">
+                    <label class="form-label">配置名称 *</label>
+                    <input type="text" id="config-name" class="form-input" required placeholder="例如：家庭宽带流量">
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">启用状态</label>
+                        <select id="config-enabled" class="form-select">
+                            <option value="true">启用</option>
+                            <option value="false">禁用</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">检查间隔（分钟）</label>
+                        <input type="number" id="config-interval" class="form-input" value="30" min="1" max="1440">
+                    </div>
+                </div>
+
+                <h3>请求配置</h3>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">请求方法</label>
+                        <select id="request-method" class="form-select">
+                            <option value="GET">GET</option>
+                            <option value="POST">POST</option>
+                            <option value="PUT">PUT</option>
+                            <option value="DELETE">DELETE</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">API URL *</label>
+                        <input type="url" id="request-url" class="form-input" required placeholder="https://api.example.com/data">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">请求头（JSON格式）</label>
+                    <textarea id="request-headers" class="form-textarea" placeholder='{"Authorization": "Bearer token"}'></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">请求体</label>
+                    <textarea id="request-body" class="form-textarea" placeholder='{"key": "value"}'></textarea>
+                </div>
+
+                <h3>面板配置</h3>
+                <div class="form-group">
+                    <label class="form-label">面板类型</label>
+                    <select id="panel-type" class="form-select" onchange="updatePanelFields()">
+                        <option value="traffic">流量监控</option>
+                        <option value="model-remain">模型配额</option>
+                        <option value="simple">简单数值</option>
+                        <option value="custom">自定义</option>
+                    </select>
+                </div>
+
+                <div id="panel-fields-container">
+                    <!-- 动态字段配置 -->
+                </div>
+
+                <div class="form-group" style="margin-top: 20px;">
+                    <button type="button" class="btn btn-secondary" onclick="testCurrentConfig()">
+                        <i class="fas fa-plug"></i> 测试连接
+                    </button>
+                    <span id="test-result"></span>
+                </div>
+
+                <div class="form-group" style="margin-top: 20px; text-align: right;">
+                    <button type="button" class="btn btn-secondary" onclick="closeEditorModal()">取消</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 导入模态框 -->
+    <div id="import-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>导入配置</h2>
+                <span class="modal-close" onclick="closeImportModal()">&times;</span>
+            </div>
+            <div class="form-group">
+                <label class="form-label">配置文件（JSON）</label>
+                <textarea id="import-content" class="form-textarea" style="min-height: 200px;" placeholder='{"configs": [...]}'></textarea>
+            </div>
+            <div class="form-group" style="text-align: right;">
+                <button type="button" class="btn btn-secondary" onclick="closeImportModal()">取消</button>
+                <button type="button" class="btn btn-primary" onclick="importConfigs()">导入</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let configs = [];
+        const panelTypes = {
+            traffic: {
+                name: '流量监控',
+                fields: [
+                    { key: 'used', label: '已使用流量', field: 'bw_counter_b', type: 'cumulative' },
+                    { key: 'limit', label: '流量上限', field: 'monthly_bw_limit_b', type: 'value' },
+                    { key: 'resetDay', label: '重置日', field: 'bw_reset_day_of_month', type: 'value' }
+                ]
+            },
+            'model-remain': {
+                name: '模型配额',
+                fields: [
+                    { key: 'listField', label: '列表字段', field: 'model_remains', type: 'value' },
+                    { key: 'modelName', label: '模型名称', field: 'model_name', type: 'value' },
+                    { key: 'startTime', label: '开始时间', field: 'start_time', type: 'value' },
+                    { key: 'endTime', label: '结束时间', field: 'end_time', type: 'value' },
+                    { key: 'totalCount', label: '总次数', field: 'current_interval_total_count', type: 'value' },
+                    { key: 'usageCount', label: '剩余次数', field: 'current_interval_usage_count', type: 'value' }
+                ]
+            },
+            simple: {
+                name: '简单数值',
+                fields: [
+                    { key: 'value', label: '数值', field: 'value', type: 'value' }
+                ]
+            },
+            custom: {
+                name: '自定义',
+                fields: [
+                    { key: 'title', label: '标题', field: 'data.title', type: 'value' },
+                    { key: 'count', label: '数量', field: 'data.count', type: 'value' }
+                ]
+            }
+        };
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            loadConfigs();
+            initWebSocket();
+        });
+
+        // 加载配置列表
+        async function loadConfigs() {
+            try {
+                const response = await fetch('/api/configs');
+                const data = await response.json();
+                configs = data.configs || [];
+                renderConfigList();
+            } catch (error) {
+                console.error('加载配置失败:', error);
+                alert('加载配置失败');
+            }
+        }
+
+        // 渲染配置列表
+        function renderConfigList() {
+            const container = document.getElementById('config-list');
+            if (configs.length === 0) {
+                container.innerHTML = '<div class="config-card"><p>暂无配置，点击"新增配置"添加</p></div>';
+                return;
+            }
+
+            container.innerHTML = configs.map((config, index) => `
+                <div class="config-card"
+                     draggable="true"
+                     data-index="${index}"
+                     ondragstart="handleDragStart(event, ${index})"
+                     ondragend="handleDragEnd(event)"
+                     ondragover="handleDragOver(event)"
+                     ondragleave="handleDragLeave(event)"
+                     ondrop="handleDrop(event, ${index})">
+                    <div class="config-header">
+                        <span class="config-name">${config.name}</span>
+                        <span class="config-status ${config.enabled ? 'status-enabled' : 'status-disabled'}">
+                            ${config.enabled ? '启用' : '禁用'}
+                        </span>
+                    </div>
+                    <div class="config-details">
+                        <div><i class="fas fa-clock"></i> 间隔: ${config.interval} 分钟</div>
+                        <div><i class="fas fa-desktop"></i> 面板: ${panelTypes[config.panel]?.name || config.panel}</div>
+                        <div class="url-field"><i class="fas fa-link"></i> ${config.request?.url || 'N/A'}</div>
+                    </div>
+                    <div class="config-actions">
+                        <button class="btn btn-primary" onclick="editConfig('${config.id}')">
+                            <i class="fas fa-edit"></i> 编辑
+                        </button>
+                        <button class="btn btn-danger" onclick="deleteConfig('${config.id}')">
+                            <i class="fas fa-trash"></i> 删除
+                        </button>
+                        <button class="btn btn-success" onclick="toggleConfig('${config.id}')">
+                            <i class="fas fa-power-off"></i> ${config.enabled ? '禁用' : '启用'}
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+
+            // 重新绑定容器事件
+            container.ondragover = handleDragOverContainer;
+            container.ondrop = handleDropContainer;
+        }
+
+        // 拖拽开始
+        function handleDragStart(e, index) {
+            e.target.classList.add('dragging');
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', index.toString());
+        }
+
+        // 拖拽结束
+        function handleDragEnd(e) {
+            e.target.classList.remove('dragging');
+            // 移除所有 drag-over 样式
+            document.querySelectorAll('.config-card.drag-over').forEach(card => {
+                card.classList.remove('drag-over');
+            });
+        }
+
+        // 拖拽经过卡片
+        function handleDragOver(e) {
+            e.preventDefault();
+            const card = e.target.closest('.config-card');
+            if (card && !card.classList.contains('dragging')) {
+                // 移除其他卡片的 drag-over
+                document.querySelectorAll('.config-card.drag-over').forEach(c => {
+                    if (c !== card) c.classList.remove('drag-over');
+                });
+                card.classList.add('drag-over');
+            }
+        }
+
+        // 拖拽离开卡片
+        function handleDragLeave(e) {
+            const card = e.target.closest('.config-card');
+            if (card && !card.contains(e.relatedTarget)) {
+                card.classList.remove('drag-over');
+            }
+        }
+
+        // 拖拽放置到卡片
+        function handleDrop(e, targetIndex) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            const card = e.target.closest('.config-card');
+            if (card) card.classList.remove('drag-over');
+
+            const sourceIndex = parseInt(e.dataTransfer.getData('text/plain'));
+            if (sourceIndex === targetIndex || isNaN(sourceIndex)) return;
+
+            // 移动配置顺序
+            const newConfigs = [...configs];
+            const [movedConfig] = newConfigs.splice(sourceIndex, 1);
+            newConfigs.splice(targetIndex, 0, movedConfig);
+            configs = newConfigs;
+
+            // 重新渲染
+            renderConfigList();
+
+            // 保存排序
+            saveConfigOrder();
+        }
+
+        // 拖拽经过容器
+        function handleDragOverContainer(e) {
+            e.preventDefault();
+        }
+
+        // 拖拽放置到容器（用于移动到末尾）
+        function handleDropContainer(e) {
+            e.preventDefault();
+            const sourceIndex = parseInt(e.dataTransfer.getData('text/plain'));
+            if (isNaN(sourceIndex)) return;
+
+            // 如果当前容器末尾没有卡片，直接返回（已经在卡片上处理了）
+            const cards = document.querySelectorAll('.config-card');
+            if (cards.length === 0) return;
+
+            // 移动到末尾
+            const newConfigs = [...configs];
+            const [movedConfig] = newConfigs.splice(sourceIndex, 1);
+            newConfigs.push(movedConfig);
+            configs = newConfigs;
+
+            // 重新渲染
+            renderConfigList();
+
+            // 保存排序
+            saveConfigOrder();
+        }
+
+        // 保存配置排序
+        async function saveConfigOrder() {
+            try {
+                const configIds = configs.map(c => c.id);
+                const response = await fetch('/api/configs/reorder', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ configIds })
+                });
+                const result = await response.json();
+                if (!result.success) {
+                    console.error('保存排序失败:', result.error);
+                }
+            } catch (error) {
+                console.error('保存排序失败:', error);
+            }
+        }
+
+        // 显示编辑器模态框
+        function showEditorModal(configId = null) {
+            document.getElementById('modal-title').textContent = configId ? '编辑配置' : '新增配置';
+            document.getElementById('config-form').reset();
+            document.getElementById('config-id').value = '';
+            document.getElementById('config-original-id').value = '';
+            document.getElementById('test-result').innerHTML = '';
+
+            if (configId) {
+                const config = configs.find(c => c.id === configId);
+                if (config) {
+                    fillForm(config);
+                }
+            }
+
+            updatePanelFields();
+            document.getElementById('editor-modal').classList.add('show');
+        }
+
+        // 关闭编辑器模态框
+        function closeEditorModal() {
+            document.getElementById('editor-modal').classList.remove('show');
+        }
+
+        // 填充表单
+        function fillForm(config) {
+            document.getElementById('config-id').value = config.id;
+            document.getElementById('config-original-id').value = config.id;
+            document.getElementById('config-name').value = config.name;
+            document.getElementById('config-enabled').value = config.enabled ? 'true' : 'false';
+            document.getElementById('config-interval').value = config.interval || 30;
+            document.getElementById('request-method').value = config.request?.method || 'GET';
+            document.getElementById('request-url').value = config.request?.url || '';
+            document.getElementById('request-headers').value = config.request?.headers ?
+                JSON.stringify(config.request.headers, null, 2) : '';
+            document.getElementById('request-body').value = config.request?.body || '';
+            document.getElementById('panel-type').value = config.panel || 'traffic';
+
+            // 填充面板字段
+            const fields = config.panelData?.fields || {};
+            Object.keys(fields).forEach(key => {
+                const fieldConfig = fields[key];
+                const fieldInput = document.getElementById(`field-${key}`);
+                const typeSelect = document.getElementById(`field-${key}-type`);
+                if (fieldInput) fieldInput.value = fieldConfig.field || '';
+                if (typeSelect) typeSelect.value = fieldConfig.type || 'value';
+            });
+        }
+
+        // 更新面板字段配置区域
+        function updatePanelFields() {
+            const panelType = document.getElementById('panel-type').value;
+            const panelConfig = panelTypes[panelType];
+            const container = document.getElementById('panel-fields-container');
+
+            if (!panelConfig) {
+                container.innerHTML = '';
+                return;
+            }
+
+            container.innerHTML = `
+                <h4>${panelConfig.name} - 字段映射</h4>
+                ${panelConfig.fields.map(field => `
+                    <div class="field-mapping">
+                        <div class="field-row">
+                            <label class="form-label" style="margin:0;">${field.label}</label>
+                            <input type="text" id="field-${field.key}" class="form-input"
+                                placeholder="${field.field}" value="${field.field}">
+                            <select id="field-${field.key}-type" class="form-select">
+                                <option value="value" ${field.type === 'value' ? 'selected' : ''}>使用值</option>
+                                <option value="cumulative" ${field.type === 'cumulative' ? 'selected' : ''}>累计值</option>
+                            </select>
+                        </div>
+                    </div>
+                `).join('')}
+            `;
+        }
+
+        // 保存配置
+        async function saveConfig(event) {
+            event.preventDefault();
+
+            const id = document.getElementById('config-id').value || generateId();
+            const originalId = document.getElementById('config-original-id').value;
+
+            // 收集表单数据
+            const headersStr = document.getElementById('request-headers').value;
+            const headers = {};
+            try {
+                if (headersStr.trim()) {
+                    Object.assign(headers, JSON.parse(headersStr));
+                }
+            } catch (e) {
+                alert('请求头必须是有效的 JSON 格式');
+                return;
+            }
+
+            const panelType = document.getElementById('panel-type').value;
+            const panelConfig = panelTypes[panelType];
+            const fields = {};
+
+            panelConfig.fields.forEach(field => {
+                const fieldInput = document.getElementById(`field-${field.key}`);
+                const typeSelect = document.getElementById(`field-${field.key}-type`);
+                if (fieldInput && fieldInput.value) {
+                    fields[field.key] = {
+                        field: fieldInput.value,
+                        type: typeSelect ? typeSelect.value : 'value'
+                    };
+                }
+            });
+
+            const config = {
+                id,
+                name: document.getElementById('config-name').value,
+                enabled: document.getElementById('config-enabled').value === 'true',
+                interval: parseInt(document.getElementById('config-interval').value) || 30,
+                request: {
+                    method: document.getElementById('request-method').value,
+                    url: document.getElementById('request-url').value,
+                    headers,
+                    body: document.getElementById('request-body').value || null
+                },
+                panel: panelType,
+                panelData: { fields }
+            };
+
+            try {
+                const method = originalId ? 'PUT' : 'POST';
+                const url = originalId ? `/api/configs/${originalId}` : '/api/configs';
+
+                const response = await fetch(url, {
+                    method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(config)
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    closeEditorModal();
+                    loadConfigs();
+                } else {
+                    alert('保存失败: ' + (result.error || '未知错误'));
+                }
+            } catch (error) {
+                console.error('保存配置失败:', error);
+                alert('保存配置失败');
+            }
+        }
+
+        // 编辑配置
+        function editConfig(id) {
+            showEditorModal(id);
+        }
+
+        // 删除配置
+        async function deleteConfig(id) {
+            if (!confirm('确定要删除此配置吗？')) return;
+
+            try {
+                const response = await fetch(`/api/configs/${id}`, { method: 'DELETE' });
+                const result = await response.json();
+
+                if (result.success) {
+                    loadConfigs();
+                } else {
+                    alert('删除失败: ' + (result.error || '未知错误'));
+                }
+            } catch (error) {
+                console.error('删除配置失败:', error);
+                alert('删除配置失败');
+            }
+        }
+
+        // 切换启用状态
+        async function toggleConfig(id) {
+            const config = configs.find(c => c.id === id);
+            if (!config) return;
+
+            const newEnabled = !config.enabled;
+
+            try {
+                const response = await fetch(`/api/configs/${id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ enabled: newEnabled })
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    loadConfigs();
+                } else {
+                    alert('操作失败: ' + (result.error || '未知错误'));
+                }
+            } catch (error) {
+                console.error('切换状态失败:', error);
+                alert('操作失败');
+            }
+        }
+
+        // 测试当前配置
+        async function testCurrentConfig() {
+            const url = document.getElementById('request-url').value;
+            if (!url) {
+                alert('请输入 API URL');
+                return;
+            }
+
+            const resultEl = document.getElementById('test-result');
+            resultEl.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 测试中...';
+
+            try {
+                const response = await fetch('/api/configs/test', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        request: {
+                            method: document.getElementById('request-method').value,
+                            url: url,
+                            headers: JSON.parse(document.getElementById('request-headers').value || '{}'),
+                            body: document.getElementById('request-body').value || null
+                        }
+                    })
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    resultEl.innerHTML = '<span class="status-indicator status-success"></span> 连接成功';
+                } else {
+                    resultEl.innerHTML = '<span class="status-indicator status-error"></span> ' + result.error;
+                }
+            } catch (error) {
+                resultEl.innerHTML = '<span class="status-indicator status-error"></span> ' + error.message;
+            }
+        }
+
+        // 显示导入模态框
+        function showImportModal() {
+            document.getElementById('import-content').value = '';
+            document.getElementById('import-modal').classList.add('show');
+        }
+
+        // 关闭导入模态框
+        function closeImportModal() {
+            document.getElementById('import-modal').classList.remove('show');
+        }
+
+        // 导入配置
+        async function importConfigs() {
+            const content = document.getElementById('import-content').value;
+
+            try {
+                const config = JSON.parse(content);
+
+                const response = await fetch('/api/configs', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(config)
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    closeImportModal();
+                    loadConfigs();
+                } else {
+                    alert('导入失败: ' + (result.error || '未知错误'));
+                }
+            } catch (error) {
+                console.error('导入配置失败:', error);
+                alert('导入配置失败: ' + error.message);
+            }
+        }
+
+        // 导出配置
+        function exportConfigs() {
+            const config = { configs };
+            const blob = new Blob([JSON.stringify(config, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'traffic-watcher-config.json';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        // 生成配置 ID
+        function generateId() {
+            return 'config_' + Date.now().toString(36) + Math.random().toString(36).substr(2, 9);
+        }
+
+        // 初始化 WebSocket
+        function initWebSocket() {
+            const wsPort = window.location.port ? parseInt(window.location.port) + 1 : 23111;
+            const ws = new WebSocket(`ws://localhost:${wsPort}`);
+
+            ws.onopen = () => {
+                document.getElementById('ws-icon').innerHTML = '<i class="fas fa-circle status-success"></i>';
+                document.getElementById('ws-text').textContent = '已连接';
+            };
+
+            ws.onclose = () => {
+                document.getElementById('ws-icon').innerHTML = '<i class="fas fa-circle status-error"></i>';
+                document.getElementById('ws-text').textContent = '已断开';
+            };
+
+            ws.onmessage = (event) => {
+                try {
+                    const message = JSON.parse(event.data);
+                    // 只处理 reload 类型消息才刷新配置
+                    if (message.type === 'reload') {
+                        loadConfigs();
+                    }
+                } catch (e) {
+                    // 非 JSON 消息或解析失败，不做任何处理
+                }
+            };
+        }
+    </script>
+</body>
+</html>
