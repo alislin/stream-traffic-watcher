@@ -7,7 +7,8 @@
   "scripts": {
     "run": "node flowCheckApp.js url.txt",
     "server": "node app.js",
-    "rollup": "rollup -c rollup.config.mjs"
+    "rollup": "rollup -c rollup.config.mjs",
+    "test": "node test.js"
   },
   "keywords": [],
   "author": "",

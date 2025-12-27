@@ -22,84 +22,6 @@ function formatTimestamp(timestamp) {
 }
 
 /**
- * 计算可用度
- * @param {object} model - 模型数据
- * @returns {object} 可用度信息
- */
-function calculateHealth(model) {
-  const { start_time, end_time, current_interval_total_count, current_interval_usage_count } = model;
-
-  const totalCount = current_interval_total_count || 0;
-  const usageCount = current_interval_usage_count || 0;
-  const usedCount = totalCount - usageCount;
-
-  const now = Date.now();
-  const start = start_time || now;
-  const end = end_time || now;
-  const totalDuration = end - start;
-  const elapsed = now - start;
-  const remaining = end - now;
-
-  // 计算时间进度
-  const timeProgress = totalDuration > 0 ? (elapsed / totalDuration) * 100 : 0;
-
-  // 计算健康度：剩余配额能支撑的剩余时间 与 实际剩余时间的比较
-  let health = 100;
-  if (usedCount > 0 && elapsed > 0 && remaining > 0) {
-    // 当前消耗速度 = 已使用配额 / 已过时间 (配额/毫秒)
-    const consumptionRate = usedCount / elapsed;
-    // 剩余配额能支撑的时间 = 剩余配额 / 消耗速度
-    const supportedTime = usageCount / consumptionRate;
-    // 健康度 = 支撑时间 / 剩余时间 * 100
-    health = Math.round((supportedTime / remaining) * 100);
-  } else if (usageCount > 0 && remaining > 0) {
-    // 如果刚开始还没有消耗数据，假设匀速消耗
-    // 预期消耗 = totalCount * (elapsed / totalDuration)
-    // 预期剩余 = totalCount - 预期消耗 = totalCount * (remaining / totalDuration)
-    // 健康度 = 实际剩余 / 预期剩余 * 100
-    const expectedRemaining = totalCount * (remaining / totalDuration);
-    health = Math.round((usageCount / expectedRemaining) * 100);
-  }
-
-  // 限制在 0-100 范围
-  health = Math.max(0, Math.min(100, health));
-
-  // 确定状态
-  let status = "healthy";
-  let statusText = "充裕";
-  let statusClass = "status-healthy";
-
-  if (health > 80) {
-    status = "healthy";
-    statusText = "充裕";
-    statusClass = "status-healthy";
-  } else if (health > 50) {
-    status = "normal";
-    statusText = "正常";
-    statusClass = "status-normal";
-  } else if (health > 25) {
-    status = "warning";
-    statusText = "预警";
-    statusClass = "status-warning";
-  } else {
-    status = "critical";
-    statusText = "危急";
-    statusClass = "status-critical";
-  }
-
-  return {
-    health,
-    status,
-    statusText,
-    statusClass,
-    timeProgress: timeProgress.toFixed(1),
-    remainingCount: usageCount,
-    usedCount,
-    totalCount,
-  };
-}
-
-/**
  * 模型配额面板解析器
  * 用于处理模型剩余配额数据
  */
@@ -169,13 +91,6 @@ const ModelRemainPanelParser = {
         }
       }
 
-      const health = calculateHealth({
-        start_time: startTime,
-        end_time: endTime,
-        current_interval_total_count: totalCount,
-        current_interval_usage_count: usageCount,
-      });
-
       return {
         name: modelName,
         startTime,
@@ -184,7 +99,6 @@ const ModelRemainPanelParser = {
         usageCount,
         remainingCount: usageCount,
         usedCount: totalCount - usageCount,
-        health,
         formatted: {
           startTime: formatTimestamp(startTime),
           endTime: formatTimestamp(endTime),

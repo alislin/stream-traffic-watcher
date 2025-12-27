@@ -242,15 +242,119 @@
             transition: width 0.3s;
         }
 
-        .health-healthy { background: var(--success-color); }
-        .health-normal { background: var(--warning-color); }
-        .health-warning { background: #ff9800; }
-        .health-critical { background: var(--error-color); }
+        /* 可用度文字颜色样式 */
+        .health-abundant { color: #1b5e20; }
+        .health-very-healthy { color: #2e7d32; }
+        .health-sufficient { color: #388e3c; }
+        .health-healthy { color: var(--success-color); }
+        .health-low { color: #f9a825; }
+        .health-normal { color: var(--warning-color); }
+        .health-warning { color: #ff9800; }
+        .health-critical { color: var(--error-color); }
+
+        /* 可用度进度条背景颜色样式 */
+        .health-bar.health-abundant { background: #1b5e20; }
+        .health-bar.health-very-healthy { background: #2e7d32; }
+        .health-bar.health-sufficient { background: #388e3c; }
+        .health-bar.health-healthy { background: var(--success-color); }
+        .health-bar.health-low { background: #f9a825; }
+        .health-bar.health-normal { background: var(--warning-color); }
+        .health-bar.health-warning { background: #ff9800; }
+        .health-bar.health-critical { background: var(--error-color); }
 
         .model-meta {
             font-size: 12px;
             color: #9e9e9e;
             margin-top: 5px;
+        }
+
+        /* 流量面板新布局样式 */
+        .traffic-main {
+            text-align: center;
+            margin-bottom: 15px;
+        }
+
+        .traffic-used {
+            font-size: 28px;
+            font-weight: bold;
+        }
+
+        .traffic-total {
+            font-size: 14px;
+            color: #9e9e9e;
+            margin-left: 8px;
+        }
+
+        .traffic-panel .traffic-used.usage-high { color: var(--error-color); }
+        .traffic-panel .traffic-used.usage-medium { color: var(--warning-color); }
+        .traffic-panel .traffic-used.usage-low { color: var(--success-color); }
+
+        .traffic-progress-section {
+            margin-bottom: 15px;
+        }
+
+        .progress-row {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .progress-row:last-child {
+            margin-bottom: 0;
+        }
+
+        .progress-bar-container {
+            flex: 1;
+            height: 8px;
+            background: #e0e0e0;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-right: 10px;
+        }
+
+        .progress-bar {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.3s;
+        }
+
+        .progress-bar.usage-low { background: var(--success-color); }
+        .progress-bar.usage-medium { background: var(--warning-color); }
+        .progress-bar.usage-high { background: var(--error-color); }
+        .progress-bar.progress-time { background: #2196f3; }
+
+        .progress-text {
+            font-size: 12px;
+            color: #616161;
+            min-width: 50px;
+            text-align: right;
+        }
+
+        .traffic-health-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            background: #f5f5f5;
+            border-radius: 5px;
+            margin-bottom: 10px;
+        }
+
+        .health-indicator {
+            font-size: 15px;
+            font-weight: bold;
+        }
+
+        .remaining-days {
+            font-size: 13px;
+            color: #616161;
+        }
+
+        .traffic-footer {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: #9e9e9e;
         }
 
         /* 简单/自定义面板样式 */
@@ -575,6 +679,13 @@
                     throw new Error('数据加载失败');
                 }
                 const data = await response.json();
+                console.log(`[调试] 加载数据 [${configId}]:`, {
+                    used: data.used,
+                    limit: data.limit,
+                    usagePercent: data.usagePercent,
+                    remainingDays: data.remainingDays,
+                    lastUpdated: data.lastUpdated
+                });
                 updatePanel(configId, data);
                 // 如果是当前选中的图表配置，更新图表
                 if (window.selectedChartConfigId === configId) {
@@ -733,33 +844,46 @@
         // 渲染流量面板
         function renderTrafficPanel(container, data) {
             const usagePercent = data.usagePercent || 0;
-            let usageClass = 'usage-low';
-            if (usagePercent >= 90) usageClass = 'usage-high';
-            else if (usagePercent >= 70) usageClass = 'usage-medium';
+            const health = data.health || {};
+            let usageClass = usagePercent >= 90 ? 'usage-high' :
+                             usagePercent >= 70 ? 'usage-medium' : 'usage-low';
+
+            console.log(`[渲染] usagePercent=${usagePercent}, health.timeProgress=${health.timeProgress}, remainingDays=${data.remainingDays}`);
+
+            // 提取更新时间中的时间部分（去掉日期）
+            const updateTime = data.lastUpdated ? data.lastUpdated.split(' ').pop() : '--';
 
             container.innerHTML = `
-                <div class="data-row">
-                    <span class="data-label">总流量</span>
-                    <span class="data-value">${data.formatted?.limit || 'N/A'}</span>
+                <div class="traffic-main">
+                    <span class="traffic-used ${usageClass}">${data.formatted?.used || 'N/A'}</span>
+                    <span class="traffic-total">/ 总计 ${data.formatted?.limit || 'N/A'}</span>
                 </div>
-                <div class="data-row ${usageClass}">
-                    <span class="data-label">已使用</span>
-                    <span class="data-value">${data.formatted?.used || 'N/A'} (${usagePercent}%)</span>
+
+                <div class="traffic-progress-section">
+                    <div class="progress-row">
+                        <div class="progress-bar-container">
+                            <div class="progress-bar ${usageClass}" style="width: ${usagePercent}%"></div>
+                        </div>
+                        <span class="progress-text">${usagePercent}%</span>
+                    </div>
+                    <div class="progress-row">
+                        <div class="progress-bar-container">
+                            <div class="progress-bar progress-time" style="width: ${health.timeProgress || 0}%"></div>
+                        </div>
+                        <span class="progress-text">${data.remainingDays || 0} 天</span>
+                    </div>
                 </div>
-                <div class="data-row">
-                    <span class="data-label">剩余流量</span>
-                    <span class="data-value">${data.formatted?.remaining || 'N/A'}</span>
+
+                <div class="traffic-health-row">
+                    <span class="health-indicator health-${health.status || 'normal'}">
+                        ${health.statusText || '正常'} ${health.health || 0}%
+                    </span>
+                    <span class="remaining-days">剩余 ${data.remainingDays || 0} 天</span>
                 </div>
-                <div class="data-row">
-                    <span class="data-label">剩余天数</span>
-                    <span class="data-value">${data.remainingDays ?? 'N/A'}</span>
-                </div>
-                <div class="data-row">
-                    <span class="data-label">今日已用</span>
-                    <span class="data-value">${data.formatted?.dailyDelta || 'N/A'}</span>
-                </div>
-                <div class="data-row" style="border:none;margin-top:10px;">
-                    <span class="data-label" style="font-size:12px;color:#9e9e9e;">更新时间: ${data.lastUpdated || '--'}</span>
+
+                <div class="traffic-footer">
+                    <span>今日 ${data.formatted?.dailyDelta || '0'}</span>
+                    <span>更新: ${updateTime}</span>
                 </div>
             `;
         }
@@ -771,6 +895,12 @@
                 container.innerHTML = '<p>无模型数据</p>';
                 return;
             }
+
+            console.log(`[模型配额] models=${models.length}, health=`, models.map(m => ({
+                name: m.name,
+                timeProgress: m.health?.timeProgress,
+                status: m.health?.status
+            })));
 
             container.innerHTML = `
                 <div class="data-row">
@@ -786,11 +916,11 @@
                         <div class="model-name">${model.name}</div>
                         <div class="health-bar-container">
                             <div class="health-bar health-${model.health?.status || 'normal'}"
-                                 style="width: ${Math.min(model.health?.health || 0, 100)}%"></div>
+                                 style="width: ${model.health?.timeProgress || 0}%"></div>
                         </div>
                         <div class="data-row">
                             <span class="data-label">可用度</span>
-                            <span class="data-value">${model.health?.statusText || 'N/A'} (${model.health?.health || 0}%)</span>
+                            <span class="data-value health-${model.health?.status || 'normal'}">${model.health?.statusText || 'N/A'} (${model.health?.health || 0}%)</span>
                         </div>
                         <div class="data-row">
                             <span class="data-label">剩余配额</span>

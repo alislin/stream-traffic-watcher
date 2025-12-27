@@ -7,6 +7,7 @@ import { fileURLToPath } from "url";
 import { loadConfig, saveConfig, getEnabledConfigs, getConfigById, upsertConfig, deleteConfig, validateConfig } from "./src/config.js";
 import { Scheduler } from "./src/scheduler.js";
 import "./src/panels/index.js";
+import { calculateTrafficHealth, calculateModelHealth } from "./src/panels/registry.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -93,8 +94,41 @@ export function flowServer(opt) {
           }
         } else {
           const contentType = getContentType(dataFilePath);
-          res.writeHead(200, { "Content-Type": contentType });
-          res.end(content);
+
+          // 对于 JSON 文件，动态计算健康度（实时值，不存储）
+          if (contentType.includes("application/json")) {
+            try {
+              const data = JSON.parse(content.toString());
+
+              // 检查是否是流量面板数据（包含 used, limit, resetDay 字段）
+              if (typeof data.used === "number" && typeof data.limit === "number" && data.resetDay !== null && data.resetDay !== undefined) {
+                const health = calculateTrafficHealth(data.used, data.limit, data.resetDay);
+                data.health = health;
+              }
+
+              // 检查是否是模型配额数据（包含 models 数组）
+              if (Array.isArray(data.models)) {
+                data.models = data.models.map((model) => ({
+                  ...model,
+                  health: calculateModelHealth({
+                    start_time: model.startTime,
+                    end_time: model.endTime,
+                    current_interval_total_count: model.totalCount,
+                    current_interval_usage_count: model.usageCount,
+                  }),
+                }));
+              }
+
+              res.writeHead(200, { "Content-Type": contentType });
+              res.end(JSON.stringify(data));
+            } catch (parseError) {
+              res.writeHead(200, { "Content-Type": contentType });
+              res.end(content);
+            }
+          } else {
+            res.writeHead(200, { "Content-Type": contentType });
+            res.end(content);
+          }
         }
       });
     } else if (req.url === "/info") {

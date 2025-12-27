@@ -5,7 +5,9 @@
       "Bash(openspec validate:*)",
       "Bash(node -e:*)",
       "Bash(node scripts/migrate-config.js:*)",
-      "Bash(node server.js)"
+      "Bash(node server.js)",
+      "Bash(node:*)",
+      "Bash(npm test)"
     ]
   }
 }

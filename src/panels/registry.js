@@ -163,10 +163,185 @@ export function calculateDelta(currentValue, previousValue, resetThreshold = 0) 
   return delta;
 }
 
+/**
+ * 计算流量健康度/可用度（实时计算，不存储）
+ * @param {number} used - 已使用流量
+ * @param {number} limit - 总流量限制
+ * @param {number} resetDay - 重置日
+ * @returns {object} 健康度信息
+ */
+export function calculateTrafficHealth(used, limit, resetDay) {
+  const now = new Date();
+  const currentDay = now.getDate();
+  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+
+  // 时间进度：本月已过天数 / 月总天数
+  const timeProgress = (currentDay / daysInMonth) * 100;
+
+  // 计算健康指数
+  let health = 100; // 默认 100%
+
+  if (limit > 0) {
+    const actualRemaining = Math.max(0, limit - used);
+    const remainingDays = calculateRemainingDays(resetDay);
+
+    if (remainingDays > 0) {
+      // 预期剩余流量 = 总流量 × (剩余天数 / 月总天数)
+      const expectedRemaining = limit * (remainingDays / daysInMonth);
+      if (expectedRemaining > 0) {
+        health = (actualRemaining / expectedRemaining) * 100;
+      }
+    } else if (remainingDays <= 0) {
+      // 已过重置日但还未重置（理论情况），或者即将重置
+      health = actualRemaining > 0 ? 300 : 0;
+    }
+  }
+
+  // 限制在 0%-300% 范围（允许为0表示已超额）
+  health = Math.max(0, Math.min(300, health));
+
+  // 确定状态
+  let status = "normal";
+  let statusText = "正常";
+  let statusClass = "status-normal";
+
+  if (health > 300) {
+    status = "abundant";
+    statusText = "极度充裕";
+    statusClass = "status-abundant";
+  } else if (health > 200) {
+    status = "very-healthy";
+    statusText = "非常充裕";
+    statusClass = "status-very-healthy";
+  } else if (health > 150) {
+    status = "healthy";
+    statusText = "充裕";
+    statusClass = "status-healthy";
+  } else if (health > 120) {
+    status = "sufficient";
+    statusText = "充足";
+    statusClass = "status-sufficient";
+  } else if (health >= 100) {
+    status = "normal";
+    statusText = "正常";
+    statusClass = "status-normal";
+  } else if (health >= 80) {
+    status = "low";
+    statusText = "偏低";
+    statusClass = "status-low";
+  } else if (health >= 50) {
+    status = "warning";
+    statusText = "预警";
+    statusClass = "status-warning";
+  } else {
+    status = "critical";
+    statusText = "危急";
+    statusClass = "status-critical";
+  }
+
+  return {
+    health: Math.round(health),
+    status,
+    statusText,
+    statusClass,
+    timeProgress: parseFloat(timeProgress.toFixed(1)),
+  };
+}
+
+/**
+ * 计算模型配额可用度（实时计算，不存储）
+ * @param {object} model - 模型数据
+ * @returns {object} 可用度信息
+ */
+export function calculateModelHealth(model) {
+  const { start_time, end_time, current_interval_total_count, current_interval_usage_count } = model;
+
+  const totalCount = current_interval_total_count || 0;
+  const usageCount = current_interval_usage_count || 0;  // 剩余配额
+  const usedCount = totalCount - usageCount;              // 已使用配额
+
+  const now = Date.now();
+  const start = start_time || now;
+  const end = end_time || now;
+  const totalDuration = end - start;
+  const elapsed = now - start;
+  const remaining = end - now;
+
+  // 计算时间进度
+  const timeProgress = totalDuration > 0 ? (elapsed / totalDuration) * 100 : 0;
+
+  // 计算剩余配额指数
+  // 预期剩余配额 = 总配额 × (剩余时间 / 总时间)
+  // 剩余配额指数 = 实际剩余配额 / 预期剩余配额 × 100
+  let surplusIndex = 100;  // 默认 100%
+
+  if (totalDuration > 0 && remaining > 0) {
+    const expectedRemaining = totalCount * (remaining / totalDuration);
+    if (expectedRemaining > 0) {
+      surplusIndex = (usageCount / expectedRemaining) * 100;
+    }
+  }
+
+  // 限制在 20%-300% 范围
+  surplusIndex = Math.max(20, Math.min(300, surplusIndex));
+
+  // 确定状态
+  let status = "normal";
+  let statusText = "正常";
+  let statusClass = "status-normal";
+
+  if (surplusIndex > 300) {
+    status = "abundant";
+    statusText = "极度充裕";
+    statusClass = "status-abundant";
+  } else if (surplusIndex > 200) {
+    status = "very-healthy";
+    statusText = "非常充裕";
+    statusClass = "status-very-healthy";
+  } else if (surplusIndex > 150) {
+    status = "healthy";
+    statusText = "充裕";
+    statusClass = "status-healthy";
+  } else if (surplusIndex > 120) {
+    status = "sufficient";
+    statusText = "充足";
+    statusClass = "status-sufficient";
+  } else if (surplusIndex >= 100) {
+    status = "normal";
+    statusText = "正常";
+    statusClass = "status-normal";
+  } else if (surplusIndex >= 80) {
+    status = "low";
+    statusText = "偏低";
+    statusClass = "status-low";
+  } else if (surplusIndex >= 50) {
+    status = "warning";
+    statusText = "预警";
+    statusClass = "status-warning";
+  } else {
+    status = "critical";
+    statusText = "危急";
+    statusClass = "status-critical";
+  }
+
+  return {
+    health: Math.round(surplusIndex),
+    status,
+    statusText,
+    statusClass,
+    timeProgress: parseFloat(timeProgress.toFixed(1)),
+    remainingCount: usageCount,
+    usedCount,
+    totalCount,
+  };
+}
+
 export default {
   PanelRegistry,
   formatBytes,
   calculateRemainingDays,
   getNestedValue,
   calculateDelta,
+  calculateTrafficHealth,
+  calculateModelHealth,
 };
