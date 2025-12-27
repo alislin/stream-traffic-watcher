@@ -226,6 +226,8 @@ export function flowServer(opt) {
 
       // GET /api/configs/:id - 获取单个配置
       const idMatch = pathname.match(/^\/api\/configs\/([^/]+)$/);
+      // 匹配 /api/configs/:id/* 子路径（如 /api/configs/xxx/refresh）
+      const idSubpathMatch = pathname.match(/^\/api\/configs\/([^/]+)\/(.+)$/);
       if (req.method === "GET" && idMatch) {
         const id = idMatch[1];
         const config = loadConfig({ configPath });
@@ -322,8 +324,8 @@ export function flowServer(opt) {
       }
 
       // POST /api/configs/:id/test - 测试现有配置连接
-      if (req.method === "POST" && pathname.endsWith("/test") && idMatch) {
-        const id = idMatch[1];
+      if (req.method === "POST" && pathname.endsWith("/test") && idSubpathMatch) {
+        const id = idSubpathMatch[1];
         const config = loadConfig({ configPath });
         const configItem = getConfigById(config, id);
 
@@ -342,6 +344,30 @@ export function flowServer(opt) {
             res.writeHead(400, { "Content-Type": "application/json" });
             res.end(JSON.stringify({ success: false, error: error.message }));
           });
+        return;
+      }
+
+      // POST /api/configs/:id/refresh - 立即触发数据刷新
+      if (req.method === "POST" && pathname.endsWith("/refresh") && idSubpathMatch) {
+        const id = idSubpathMatch[1];
+        const config = loadConfig({ configPath });
+        const configItem = getConfigById(config, id);
+
+        if (!configItem) {
+          res.writeHead(404, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: "配置不存在" }));
+          return;
+        }
+
+        // 异步执行刷新任务，完成后通过 WebSocket 通知前端
+        scheduler.runTaskNow(id).then(() => {
+          logger.log(`手动刷新完成 [${id}]`);
+        }).catch((error) => {
+          logger.error(`手动刷新失败 [${id}]:`, error);
+        });
+
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ success: true, message: "刷新任务已启动" }));
         return;
       }
 

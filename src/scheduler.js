@@ -166,11 +166,24 @@ export class Scheduler {
         const fields = configItem.panelData?.fields || {};
         const newHistory = {};
 
+        // 如果是流量面板且没有昨天的历史数据，用当前值初始化昨天数据
+        // 这样今日增量 = 0，直到明天才会有正确的增量
+        if (configItem.panel === "traffic" && !historyData.yesterday) {
+          historyData.yesterday = { used: parsedData.used };
+          this.logger.log(`初始化昨天历史数据 [${id}]: used = ${parsedData.used}`);
+        }
+
         Object.entries(fields).forEach(([key, field]) => {
           if (field?.type === "cumulative") {
-            newHistory[key] = parsedData[key];
+            // 保存当前小时的数据供下个小时计算增量
+            newHistory.lastHour = { [key]: parsedData[key] };
           }
         });
+
+        // 保留昨天的历史数据
+        if (historyData.yesterday) {
+          newHistory.yesterday = historyData.yesterday;
+        }
 
         this.dataStore.saveHistoryData(id, newHistory);
 

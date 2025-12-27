@@ -40,22 +40,33 @@ function calculateHealth(model) {
   const elapsed = now - start;
   const remaining = end - now;
 
-  // 计算使用率
-  const usageRate = totalDuration > 0 ? (elapsed / totalDuration) * 100 : 0;
+  // 计算时间进度
+  const timeProgress = totalDuration > 0 ? (elapsed / totalDuration) * 100 : 0;
 
-  // 估算已使用的配额
-  const expectedUsage = totalCount * (elapsed / totalDuration);
-  const actualUsage = usedCount;
-
-  // 计算可用度
+  // 计算健康度：剩余配额能支撑的剩余时间 与 实际剩余时间的比较
   let health = 100;
-  if (expectedUsage > 0) {
-    health = Math.round((usageCount / expectedUsage) * 100);
+  if (usedCount > 0 && elapsed > 0 && remaining > 0) {
+    // 当前消耗速度 = 已使用配额 / 已过时间 (配额/毫秒)
+    const consumptionRate = usedCount / elapsed;
+    // 剩余配额能支撑的时间 = 剩余配额 / 消耗速度
+    const supportedTime = usageCount / consumptionRate;
+    // 健康度 = 支撑时间 / 剩余时间 * 100
+    health = Math.round((supportedTime / remaining) * 100);
+  } else if (usageCount > 0 && remaining > 0) {
+    // 如果刚开始还没有消耗数据，假设匀速消耗
+    // 预期消耗 = totalCount * (elapsed / totalDuration)
+    // 预期剩余 = totalCount - 预期消耗 = totalCount * (remaining / totalDuration)
+    // 健康度 = 实际剩余 / 预期剩余 * 100
+    const expectedRemaining = totalCount * (remaining / totalDuration);
+    health = Math.round((usageCount / expectedRemaining) * 100);
   }
+
+  // 限制在 0-100 范围
+  health = Math.max(0, Math.min(100, health));
 
   // 确定状态
   let status = "healthy";
-  let statusText = "正常";
+  let statusText = "充裕";
   let statusClass = "status-healthy";
 
   if (health > 80) {
@@ -81,7 +92,7 @@ function calculateHealth(model) {
     status,
     statusText,
     statusClass,
-    usageRate: usageRate.toFixed(1),
+    timeProgress: timeProgress.toFixed(1),
     remainingCount: usageCount,
     usedCount,
     totalCount,

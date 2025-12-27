@@ -651,7 +651,7 @@
             };
         }
 
-        // 手动刷新面板
+        // 手动刷新面板（触发后端重新获取数据）
         async function refreshPanel(configId) {
             const btn = document.querySelector(`#panel-${configId} .refresh-btn`);
             if (btn) {
@@ -659,7 +659,15 @@
                 btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>刷新';
             }
 
-            await loadPanelData(configId);
+            try {
+                // 调用后端 API 触发数据刷新
+                await fetch(`/api/configs/${configId}/refresh`, { method: "POST" });
+                // 等待 WebSocket 通知数据已更新，或直接加载新数据
+                await loadPanelData(configId);
+            } catch (error) {
+                console.error(`刷新失败 [${configId}]:`, error);
+                setPanelError(configId, error.message);
+            }
 
             // 重新启动倒计时
             startRefreshCountdown(configId);
@@ -882,11 +890,6 @@
         // 刷新所有
         async function refreshAll() {
             await loadConfigs();
-        }
-
-        // 刷新单个面板
-        async function refreshPanel(configId) {
-            await loadPanelData(configId);
         }
 
         // 设置自动刷新
