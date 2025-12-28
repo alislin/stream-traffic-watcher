@@ -1617,6 +1617,154 @@ test("10.12.6 settings.html 包含完整 CRUD 功能", () => {
 });
 
 // ============================================================
+// 10.13 测试托盘状态工具函数
+// ============================================================
+console.log("\n10.13 测试托盘状态工具函数\n");
+
+test("10.13.1 getStatusIcon 返回正确的状态图标", async () => {
+  const { getStatusIcon } = await import("./src/panels/registry.js");
+
+  // 警告/危急/偏低状态
+  assertEqual(getStatusIcon("warning"), "⚠", "warning 状态应返回 ⚠");
+  assertEqual(getStatusIcon("critical"), "⚠", "critical 状态应返回 ⚠");
+  assertEqual(getStatusIcon("low"), "⚠", "low 状态应返回 ⚠");
+
+  // 充裕/健康状态
+  assertEqual(getStatusIcon("abundant"), "✓", "abundant 状态应返回 ✓");
+  assertEqual(getStatusIcon("very-healthy"), "✓", "very-healthy 状态应返回 ✓");
+  assertEqual(getStatusIcon("healthy"), "✓", "healthy 状态应返回 ✓");
+  assertEqual(getStatusIcon("sufficient"), "✓", "sufficient 状态应返回 ✓");
+
+  // 正常状态
+  assertEqual(getStatusIcon("normal"), "✓", "normal 状态应返回 ✓");
+
+  // 错误/未知状态
+  assertEqual(getStatusIcon("error"), "✕", "error 状态应返回 ✕");
+  assertEqual(getStatusIcon("unknown"), "✕", "未知状态应返回 ✕");
+});
+
+test("10.13.2 formatTrayStatus 格式化 traffic 面板状态", async () => {
+  const { formatTrayStatus } = await import("./src/panels/registry.js");
+
+  // 模拟 traffic 面板数据 (解析后的格式: used, limit, resetDay)
+  const data = {
+    used: 5368709120,         // 5GB
+    limit: 10737418240,       // 10GB
+    resetDay: 1,
+    remainingDays: 3
+  };
+  const config = { id: "test", name: "测试配置" };
+
+  const result = formatTrayStatus("traffic", data, config);
+
+  assertTrue(result.includes("✓"), "结果应包含图标");
+  assertTrue(result.includes("测试配置"), "结果应包含配置名称");
+  assertTrue(result.includes("已用"), "结果应包含已用信息");
+  assertTrue(result.includes("剩余"), "结果应包含剩余天数信息");
+});
+
+test("10.13.3 formatTrayStatus 格式化 model-remain 面板状态", async () => {
+  const { formatTrayStatus } = await import("./src/panels/registry.js");
+
+  // 模拟 model-remain 面板数据 (解析后的格式: models 数组，使用 camelCase 字段)
+  const now = Date.now();
+  const data = {
+    models: [{
+      startTime: now,
+      endTime: now + 86400000, // 24小时后
+      totalCount: 100,
+      usageCount: 30
+    }]
+  };
+  const config = { id: "test", name: "模型配置" };
+
+  const result = formatTrayStatus("model-remain", data, config);
+
+  assertTrue(result.includes("✓"), "结果应包含图标");
+  assertTrue(result.includes("模型配置"), "结果应包含配置名称");
+  assertTrue(result.includes("剩余"), "结果应包含剩余信息");
+  assertTrue(result.includes("30/100"), "结果应包含剩余次数");
+});
+
+test("10.13.4 formatTrayStatus 处理 simple 和 custom 面板", async () => {
+  const { formatTrayStatus } = await import("./src/panels/registry.js");
+
+  // Simple 面板
+  const simpleConfig = { id: "test", panelData: { display: { label: "自定义标签" } } };
+  const simpleResult = formatTrayStatus("simple", {}, simpleConfig);
+  assertTrue(simpleResult.includes("✓"), "simple 面板应有 ✓ 图标");
+  assertTrue(simpleResult.includes("自定义标签"), "simple 面板应显示自定义标签");
+
+  // Custom 面板
+  const customConfig = { id: "test", panelData: { display: { label: "自定义面板" } } };
+  const customResult = formatTrayStatus("custom", {}, customConfig);
+  assertTrue(customResult.includes("✓"), "custom 面板应有 ✓ 图标");
+  assertTrue(customResult.includes("自定义面板"), "custom 面板应显示自定义标签");
+
+  // 无 label 时使用默认标签
+  const noLabelConfig = { id: "test", panelData: {} };
+  const noLabelResult = formatTrayStatus("simple", {}, noLabelConfig);
+  assertTrue(noLabelResult.includes("简单面板"), "无标签时使用默认标签");
+});
+
+test("10.13.5 formatTrayStatus 处理未知面板类型", async () => {
+  const { formatTrayStatus } = await import("./src/panels/registry.js");
+
+  const config = { id: "test", name: "测试配置" };
+  const result = formatTrayStatus("unknown", {}, config);
+
+  assertTrue(result.includes("✕"), "未知类型应有 ✕ 图标");
+  assertTrue(result.includes("未知类型"), "结果应包含未知类型提示");
+});
+
+test("10.13.6 getTrayStatusCounts 统计状态数量", async () => {
+  const { getTrayStatusCounts } = await import("./src/panels/registry.js");
+
+  const configs = [
+    { id: "normal", panel: "simple" },
+    { id: "warning", panel: "traffic" },
+    { id: "critical", panel: "traffic" },
+    { id: "error", panel: "traffic" },
+    { id: "healthy", panel: "model-remain" }
+  ];
+
+  const now = Date.now();
+  const dataMap = {
+    normal: { value: 100 },
+    // 预警: 使用率 75%，剩余天数 > 0
+    warning: { used: 750, limit: 1000, resetDay: 25 },
+    // 危急: 已超额
+    critical: { used: 100000370472, limit: 100000000000, resetDay: 29 },
+    error: null, // 离线
+    // 充裕: 剩余配额充足（使用 camelCase 字段）
+    healthy: { models: [{ startTime: now, endTime: now + 86400000, totalCount: 100, usageCount: 20 }] }
+  };
+
+  const result = getTrayStatusCounts(configs, dataMap);
+
+  assertTrue(result.normal >= 2, "至少应有2个正常状态 (simple + healthy model-remain)");
+  assertEqual(result.warning, 1, "应有1个警告状态");
+  assertEqual(result.error, 1, "应有1个错误状态（离线配置）");
+});
+
+test("10.13.7 getTrayStatusCounts 处理空配置", async () => {
+  const { getTrayStatusCounts } = await import("./src/panels/registry.js");
+
+  const result = getTrayStatusCounts([], {});
+  assertEqual(result.normal, 0, "空配置时 normal 应为 0");
+  assertEqual(result.warning, 0, "空配置时 warning 应为 0");
+  assertEqual(result.error, 0, "空配置时 error 应为 0");
+});
+
+test("10.13.8 托盘状态函数通过 utils.js 导出", async () => {
+  const utils = await import("./src/utils.js");
+
+  assertTrue(typeof utils.getStatusIcon === "function", "getStatusIcon 应从 utils.js 导出");
+  assertTrue(typeof utils.formatTrayStatus === "function", "formatTrayStatus 应从 utils.js 导出");
+  assertTrue(typeof utils.getTrayStatusCounts === "function", "getTrayStatusCounts 应从 utils.js 导出");
+});
+
+// ============================================================
 // 测试总结
 // ============================================================
 console.log("\n" + "=".repeat(60));

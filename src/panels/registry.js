@@ -354,6 +354,101 @@ export function calculateModelHealth(model) {
   };
 }
 
+/**
+ * 获取状态图标
+ * @param {string} status - 状态类型
+ * @returns {string} 状态图标
+ */
+export function getStatusIcon(status) {
+  if (status === "warning" || status === "critical" || status === "low") return "⚠";
+  if (status === "abundant" || status === "very-healthy" || status === "healthy" || status === "sufficient") return "✓";
+  if (status === "normal") return "✓";
+  return "✕";
+}
+
+/**
+ * 格式化托盘状态文本
+ * @param {string} panelType - 面板类型 (traffic, model-remain, simple, custom)
+ * @param {object} data - 配置数据
+ * @param {object} config - 完整配置对象 (用于获取 display)
+ * @returns {string} 格式化后的状态文本
+ */
+export function formatTrayStatus(panelType, data, config) {
+  switch (panelType) {
+    case "traffic": {
+      const used = data.used || 0;
+      const limit = data.limit || 0;
+      const resetDay = data.resetDay || 1;
+      const remainingDays = data.remainingDays || calculateRemainingDays(resetDay);
+      const health = calculateTrafficHealth(used, limit, resetDay);
+      const icon = getStatusIcon(health.status);
+      return `${icon} ${config.name}: 可用度 ${health.health}%, 剩余${remainingDays}天 (${health.statusText})`;
+    }
+    case "model-remain": {
+      const modelData = data.models?.[0] || {};
+      const health = calculateModelHealth({
+        start_time: modelData.startTime,
+        end_time: modelData.endTime,
+        current_interval_total_count: modelData.totalCount,
+        current_interval_usage_count: modelData.usageCount,
+      });
+      const icon = getStatusIcon(health.status);
+      return `${icon} ${config.name}: 剩余 ${health.remainingCount}/${health.totalCount}次 (${health.statusText})`;
+    }
+    case "simple": {
+      const icon = getStatusIcon("normal");
+      return `${icon} ${config.panelData?.display?.label || "简单面板"}`;
+    }
+    case "custom": {
+      const icon = getStatusIcon("normal");
+      return `${icon} ${config.panelData?.display?.label || "自定义面板"}`;
+    }
+    default: {
+      const icon = getStatusIcon("error");
+      return `${icon} ${config.name}: 未知类型`;
+    }
+  }
+}
+
+/**
+ * 获取托盘状态统计
+ * @param {Array} configs - 配置列表
+ * @param {object} dataMap - 数据映射 {configId: data}
+ * @returns {object} { normal, warning, error }
+ */
+export function getTrayStatusCounts(configs, dataMap) {
+  let normal = 0, warning = 0, error = 0;
+
+  for (const config of configs) {
+    const data = dataMap[config.id];
+    if (!data || data.error) {
+      error++;
+      continue;
+    }
+
+    // 根据面板类型计算状态
+    const panel = config.panel;
+    if (panel === "traffic") {
+      const used = data.used || 0;
+      const limit = data.limit || 0;
+      const resetDay = data.resetDay || 1;
+      const health = calculateTrafficHealth(used, limit, resetDay);
+      if (health.status === "warning" || health.status === "critical") warning++;
+      else if (health.status === "abundant" || health.status === "very-healthy" || health.status === "healthy") normal++;
+      else normal++;
+    } else if (panel === "model-remain") {
+      const modelData = data.models?.[0] || {};
+      const health = calculateModelHealth(modelData);
+      if (health.status === "warning" || health.status === "critical") warning++;
+      else normal++;
+    } else {
+      normal++;
+    }
+  }
+
+  return { normal, warning, error };
+}
+
 export default {
   PanelRegistry,
   formatBytes,
@@ -362,4 +457,7 @@ export default {
   calculateDelta,
   calculateTrafficHealth,
   calculateModelHealth,
+  getStatusIcon,
+  formatTrayStatus,
+  getTrayStatusCounts,
 };

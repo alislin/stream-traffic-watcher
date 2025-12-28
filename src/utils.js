@@ -14,5 +14,8 @@ export {
   calculateTrafficHealth,
   calculateModelHealth,
   getNestedValue,
-  calculateDelta
+  calculateDelta,
+  getStatusIcon,
+  formatTrayStatus,
+  getTrayStatusCounts
 } from './panels/registry.js';

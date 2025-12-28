@@ -72,9 +72,9 @@ src/                  # 核心模块
 ├── api.js            # HTTP 请求封装
 ├── scheduler.js      # 定时任务调度器
 ├── dataStore.js      # 数据存储（按配置隔离）
-├── utils.js          # 工具函数导出
+├── utils.js          # 工具函数导出（API、健康度、托盘状态）
 └── panels/           # 面板解析器
-    ├── registry.js   # 面板注册中心 + 健康度计算
+    ├── registry.js   # 面板注册中心 + 健康度计算 + 托盘状态工具
     ├── traffic.js    # 流量面板
     ├── model-remain.js # 模型配额面板
     ├── simple.js     # 简单面板
@@ -103,7 +103,8 @@ data/                 # 数据存储目录（按 configId 隔离）
 |------|------|
 | [src/scheduler.js](src/scheduler.js) | 多配置独立定时任务调度，支持手动刷新 |
 | [src/config.js](src/config.js) | 配置 CRUD、验证、兼容 url.txt 模式 |
-| [src/panels/registry.js](src/panels/registry.js) | 面板注册、流量/模型健康度计算 |
+| [src/panels/registry.js](src/panels/registry.js) | 面板注册、流量/模型健康度计算、托盘状态工具 |
+| [src/utils.js](src/utils.js) | 工具函数导出（API 请求、格式化、健康度计算、托盘状态） |
 
 ## 配置说明
 

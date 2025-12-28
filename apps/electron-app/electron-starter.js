@@ -12,7 +12,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 // 从打包后的 utils.cjs 导入工具函数
-let formatBytes, calculateRemainingDays, calculateTrafficHealth, calculateModelHealth, get;
+let formatBytes, calculateRemainingDays, calculateTrafficHealth, calculateModelHealth, get,
+    getStatusIcon, formatTrayStatus, getTrayStatusCounts;
 
 async function loadUtils() {
   try {
@@ -22,6 +23,9 @@ async function loadUtils() {
     calculateTrafficHealth = utils.calculateTrafficHealth || (() => ({ health: 100, status: "normal", statusText: "正常" }));
     calculateModelHealth = utils.calculateModelHealth || (() => ({ health: 100, status: "normal", statusText: "正常", remainingCount: 0 }));
     get = utils.get || (async () => null);
+    getStatusIcon = utils.getStatusIcon || ((status) => "✓");
+    formatTrayStatus = utils.formatTrayStatus || ((panelType, data, config) => `${config.name}: 状态正常`);
+    getTrayStatusCounts = utils.getTrayStatusCounts || (() => ({ normal: 0, warning: 0, error: 0 }));
     console.log("工具函数加载成功");
   } catch (e) {
     console.error("加载工具函数失败:", e);
@@ -49,6 +53,14 @@ async function loadUtils() {
     };
     calculateTrafficHealth = () => ({ health: 100, status: "normal", statusText: "正常" });
     calculateModelHealth = () => ({ health: 100, status: "normal", statusText: "正常", remainingCount: 0 });
+    getStatusIcon = (status) => {
+      if (status === "warning" || status === "critical" || status === "low") return "⚠";
+      if (status === "abundant" || status === "very-healthy" || status === "healthy" || status === "sufficient") return "✓";
+      if (status === "normal") return "✓";
+      return "✕";
+    };
+    formatTrayStatus = (panelType, data, config) => `${config.name}: 状态正常`;
+    getTrayStatusCounts = () => ({ normal: 0, warning: 0, error: 0 });
     get = async (url) => {
       const https = await import("https");
       return new Promise((resolve) => {
@@ -238,90 +250,6 @@ async function getAllConfigsData() {
 }
 
 /**
- * 获取状态图标
- */
-function getStatusIcon(status) {
-  if (status === "warning" || status === "critical" || status === "low") return "⚠";
-  if (status === "abundant" || status === "very-healthy" || status === "healthy" || status === "sufficient") return "✓";
-  if (status === "normal") return "✓";
-  return "✕";
-}
-
-/**
- * 格式化配置状态文本
- * @param {string} panelType - 面板类型 (traffic, model-remain, simple, custom)
- * @param {object} data - 配置数据
- * @param {object} config - 完整配置对象 (用于获取 display)
- * @returns {string} 格式化后的状态文本
- */
-function formatConfigStatus(panelType, data, config) {
-  switch (panelType) {
-    case "traffic": {
-      const limit = data.monthly_bw_limit_b || 0;
-      const used = data.bw_counter_b || 0;
-      const resetDay = data.bw_reset_day_of_month || 1;
-      const health = calculateTrafficHealth(used, limit, resetDay);
-      const remainingDays = calculateRemainingDays(resetDay);
-      const icon = getStatusIcon(health.status);
-      return `${icon} ${config.name}: 已用 ${health.health}%, 剩余${remainingDays}天 (${health.statusText})`;
-    }
-    case "model-remain": {
-      const health = calculateModelHealth(data.model || {});
-      const icon = getStatusIcon(health.status);
-      return `${icon} ${config.name}: 剩余 ${health.remainingCount}/${health.totalCount}次 (${health.statusText})`;
-    }
-    case "simple": {
-      const icon = getStatusIcon("normal");
-      return `${icon} ${config.panelData?.display?.label || "简单面板"}`;
-    }
-    case "custom": {
-      const icon = getStatusIcon("normal");
-      return `${icon} ${config.panelData?.display?.label || "自定义面板"}`;
-    }
-    default: {
-      const icon = getStatusIcon("error");
-      return `${icon} ${config.name}: 未知类型`;
-    }
-  }
-}
-
-/**
- * 获取聚合状态计数
- */
-function getStatusCounts(configs, dataMap) {
-  let normal = 0, warning = 0, error = 0;
-
-  for (const config of configs) {
-    const data = dataMap[config.id];
-    if (!data || data.error) {
-      error++;
-      continue;
-    }
-
-    // 根据面板类型计算状态
-    const panel = config.panel;
-    if (panel === "traffic") {
-      const health = calculateTrafficHealth(
-        data.monthly_bw_limit_b || 0,
-        data.bw_counter_b || 0,
-        data.bw_reset_day_of_month || 1
-      );
-      if (health.status === "warning" || health.status === "critical") warning++;
-      else if (health.status === "abundant" || health.status === "very-healthy" || health.status === "healthy") normal++;
-      else normal++;
-    } else if (panel === "model-remain") {
-      const health = calculateModelHealth(data.model || {});
-      if (health.status === "warning" || health.status === "critical") warning++;
-      else normal++;
-    } else {
-      normal++;
-    }
-  }
-
-  return { normal, warning, error };
-}
-
-/**
  * 更新托盘数据
  */
 async function updateTrayData() {
@@ -334,7 +262,7 @@ async function updateTrayData() {
       return;
     }
 
-    const statusCounts = getStatusCounts(configs, dataMap);
+    const statusCounts = getTrayStatusCounts(configs, dataMap);
 
     // 构建 Tooltip
     let tooltip = "";
@@ -343,7 +271,7 @@ async function updateTrayData() {
       const panelType = config.panel;
 
       if (data && !data.error && panelType) {
-        tooltip += formatConfigStatus(panelType, data, config) + "\n";
+        tooltip += formatTrayStatus(panelType, data, config) + "\n";
       } else {
         tooltip += `✕ ${config.name}: 离线或错误\n`;
       }
