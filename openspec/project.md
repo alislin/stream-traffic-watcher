@@ -13,17 +13,20 @@ Stream Traffic Watcher 是一个流量监控应用程序，用于从 ISP（互�
 - 计算每日流量消耗
 - 可视化展示最近 30 天使用趋势
 - 实时数据更新和推送
+- **多配置支持**: 同时监控多个 API 端点
+- **健康度计算**: 智能评估流量/配额使用状态
 
 ## Tech Stack
 
 - **运行时**: Node.js (ES Modules)
 - **核心依赖**:
-  - `node-fetch` - HTTP 请求
-  - `node-cron` - 定时任务调度
-  - `ws` - WebSocket 服务器
+  - `node-fetch` 3.3.2 - HTTP 请求
+  - `node-cron` 3.0.3 - 定时任务调度
+  - `ws` 8.18.1 - WebSocket 服务器
+  - `rollup` 4.40.0 - 打包构建
 - **前端**: 原生 HTML/CSS/JavaScript + Chart.js 可视化图表
 - **桌面框架**:
-  - `Electron 35.x` - 完整功能桌面应用（带系统托盘图标）
+  - `Electron 35.1.5` - 完整功能桌面应用（带系统托盘图标）
   - `Neutralinojs` - 轻量级跨平台桌面应用
 - **打包工具**: Rollup 4.x
 
@@ -39,21 +42,27 @@ Stream Traffic Watcher 是一个流量监控应用程序，用于从 ISP（互�
 
 ### Architecture Patterns
 
-**数据流架构**:
+**多配置数据流架构**:
 ```
-API → flowCheck.js → data/data.json → server.js → WebSocket → 前端刷新
-                    ↘ data/daily-data.json
+Scheduler (按配置独立调度)
+    ↓
+API Request → Panel Parser (解析面板类型)
+    ↓
+DataStore (按 configId 隔离存储)
+    ↓
+server.js → WebSocket → 前端刷新
 ```
 
 **运行模式优先级**:
 - API URL: `-url` 命令行参数 > `url.txt` 文件 > 默认值
 - 数据路径: `url_opt.dataPath` 参数 > 默认 `data/` 目录
 
-**定时任务**: 每 30 分钟自动获取更新数据（通过 node-cron）
+**定时任务**: 每配置独立调度（默认 30 分钟间隔）
 
 ### Testing Strategy
 
-当前项目没有正式的测试套件，所有功能通过手动验证。
+- 使用 `npm test` 运行自动化测试
+- 测试覆盖核心功能验证
 
 ### Git Workflow
 
@@ -67,6 +76,10 @@ API → flowCheck.js → data/data.json → server.js → WebSocket → 前端�
 - `bw_counter_b` - 当前已使用的流量（字节）
 - `monthly_bw_limit_b` - 月度流量限制（字节）
 - `bw_reset_day_of_month` - 流量重置日（每月几号）
+
+**健康度状态分类**:
+- 流量面板: 危急(<0%)、偏低、正常、充足、充裕、非常充裕、极度充裕
+- 模型配额: 5 小时周期重置检测
 
 **时区处理**: 所有时间使用 `Asia/Shanghai` 时区
 

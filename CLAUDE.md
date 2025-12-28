@@ -36,6 +36,9 @@ npm run run
 
 # Rollup 打包构建（输出到 dist，并复制到 electron-app 和 neu-app）
 npm run rollup
+
+# 运行自动化测试
+npm test
 ```
 
 **Electron 应用** (`apps/electron-app/`):
@@ -57,32 +60,75 @@ npm run update     # 更新 Neutralinojs 二进制文件
 
 ```
 根目录/
-├── flowCheck.js      # 流量数据获取/计算核心模块
-├── server.js         # HTTP 服务器 + WebSocket + 定时任务
+├── server.js         # HTTP 服务器 + WebSocket + 配置 API
 ├── app.js            # 服务器入口（包装 flowServer）
 ├── rollup.config.mjs # 打包配置
 ├── index.html        # 前端界面
+├── settings.html     # 配置管理界面
 └── url.txt           # API URL 配置文件
 
-apps/
-├── electron-app/     # Electron 桌面应用（带托盘图标）
-└── neu-app/          # Neutralinojs 轻量级桌面应用
+src/                  # 核心模块
+├── config.js         # 配置加载/保存、验证
+├── api.js            # HTTP 请求封装
+├── scheduler.js      # 定时任务调度器
+├── dataStore.js      # 数据存储（按配置隔离）
+├── utils.js          # 工具函数导出
+└── panels/           # 面板解析器
+    ├── registry.js   # 面板注册中心 + 健康度计算
+    ├── traffic.js    # 流量面板
+    ├── model-remain.js # 模型配额面板
+    ├── simple.js     # 简单面板
+    └── custom.js     # 自定义面板
+
+data/                 # 数据存储目录（按 configId 隔离）
+└── [configId]/
+    ├── current.json     # 当前数据
+    ├── history.json     # 历史记录
+    ├── daily-YYYYMM.json # 每日数据
+    └── daily-recent.json # 最近 30 天数据
 ```
 
-**数据流**: `flowCheck.js` 获取 API 数据 → 存储到 `data/` → `server.js` 提供静态服务 → WebSocket 通知客户端刷新
+**数据流**: `Scheduler` 按配置定时获取数据 → `PanelRegistry` 解析 → `DataStore` 存储 → `server.js` 通过 WebSocket 通知前端刷新
 
-## 关键文件作用
+## 面板类型
 
-- [flowCheck.js](flowCheck.js) - 流量数据获取、存储、计算（API URL 支持 `-url` 参数或 `url.txt` 文件）
-- [server.js](server.js) - HTTP 服务器（端口 23110）、WebSocket 服务器（端口+1）、每 30 分钟 cron 任务
-- [rollup.config.mjs](rollup.config.mjs) - 打包后自动复制到两个桌面应用的 `app/` 目录
+- **traffic**: 流量监控面板（used, limit, dailyDelta, health）
+- **model-remain**: 模型配额面板（多模型列表及健康度）
+- **simple**: 简单数值面板
+- **custom**: 自定义模板面板
 
-## 数据存储位置
+## 关键模块
 
-- `data/data.json` - 最新流量数据
-- `data/daily-data-YYYYMM.json` - 当月每日流量
-- `data/daily-data.json` - 最近 30 天流量
+| 文件 | 职责 |
+|------|------|
+| [src/scheduler.js](src/scheduler.js) | 多配置独立定时任务调度，支持手动刷新 |
+| [src/config.js](src/config.js) | 配置 CRUD、验证、兼容 url.txt 模式 |
+| [src/panels/registry.js](src/panels/registry.js) | 面板注册、流量/模型健康度计算 |
 
 ## 配置说明
 
-API URL 获取优先级：`-url` 参数 > `url.txt` 文件 > 默认值
+**API URL 优先级**: `-url` 参数 > `url.txt` 文件 > 默认值
+
+**配置结构** (`data/config.json`):
+```json
+{
+  "configs": [{
+    "id": "uuid",
+    "name": "配置名称",
+    "enabled": true,
+    "interval": 30,        // 分钟
+    "request": { method, url, headers, body },
+    "panel": "traffic",    // 面板类型
+    "panelData": { fields: {...} }
+  }]
+}
+```
+
+## OpenSpec 工作流
+
+大型变更使用 OpenSpec 规范管理：
+1. 创建提案: `openspec proposal new <change-id>`
+2. 验证提案: `openspec validate <change-id> --strict`
+3. 实现完成后归档: `openspec archive <change-id>`
+
+参考 `@/openspec/AGENTS.md` 了解更多。
