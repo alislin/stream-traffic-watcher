@@ -8,7 +8,8 @@
       "Bash(node server.js)",
       "Bash(node:*)",
       "Bash(npm test)",
-      "Bash(npm run rollup)"
+      "Bash(npm run rollup)",
+      "Bash(npx openspec:*)"
     ]
   }
 }
