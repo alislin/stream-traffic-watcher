@@ -282,9 +282,15 @@ export class Scheduler {
       urlFile: this.urlFile,
     });
     const configItem = config.configs?.find((c) => c.id === configId);
-    if (configItem) {
-      await this.runTask(configItem);
+    if (!configItem) {
+      this.logger.error(`配置不存在 [${configId}]`);
+      return;
     }
+    if (configItem.enabled === false) {
+      this.logger.log(`配置已禁用，跳过手动刷新 [${configId}]`);
+      return;
+    }
+    await this.runTask(configItem);
   }
 
   /**

@@ -1,3 +1,3 @@
 import { flowServer } from "./server.js";
 
-flowServer();
+flowServer().catch(console.error);

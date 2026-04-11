@@ -188,6 +188,13 @@ app.whenReady().then(async () => {
   // 先加载工具函数
   await loadUtils();
 
+  // 在创建窗口前检查更新
+  const UpdateChecker = (await import("./app/update.cjs")).default || (await import("./app/update.cjs"));
+  const shouldQuit = await UpdateChecker.checkAndPerformUpdate(app.quit, true);
+  if (shouldQuit) {
+    return;
+  }
+
   createWindow();
   createTray();
 
@@ -203,6 +210,9 @@ app.whenReady().then(async () => {
     updateTrayData(); // 首次更新
     setInterval(updateTrayData, 5 * 60 * 1000); // 每 5 分钟更新一次
   });
+
+  // 启动后每 10 分钟定时检查更新
+  UpdateChecker.startPeriodicCheck(app.quit, 10 * 60 * 1000, true);
 });
 
 app.on("window-all-closed", () => {

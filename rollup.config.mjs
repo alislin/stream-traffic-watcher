@@ -8,15 +8,16 @@ export default {
     server: 'server.js',
     app: 'app.js',
     utils: 'src/utils.js',
+    update: 'src/update.js',
   },
   output: {
     dir: 'dist',
     format: 'cjs',
     entryFileNames: '[name].cjs',
-  chunkFileNames: 'chunk-[hash].cjs',
+    chunkFileNames: 'chunk-[hash].cjs',
   },
   plugins: [
-    resolve(), 
+    resolve(),
     commonjs(),
     replace({
       preventAssignment: true,
@@ -44,11 +45,13 @@ export default {
         const fs = await import('fs-extra');
         fs.default.removeSync('apps/electron-app/app');
         fs.default.ensureDirSync('apps/electron-app/app');
+        fs.default.copyFile('version.json', 'apps/electron-app/app/version.json');
         fs.default.copySync('dist', 'apps/electron-app/app', { overwrite: true });
         console.log('Copied /dist to /electron-app/app');
 
         fs.default.removeSync('apps/neu-app/app');
         fs.default.ensureDirSync('apps/neu-app/app');
+        fs.default.copyFile('version.json', 'apps/neu-app/app/version.json');
         fs.default.copySync('dist', 'apps/neu-app/app', { overwrite: true });
         console.log('Copied /dist to /neu-app/app');
       }

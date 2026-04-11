@@ -1,21 +1,21 @@
 {
-  "name": "neu-app",
-  "version": "1.0.0",
-  "description": "The default template for a Neutralinojs app. It's possible to use your favorite frontend framework by using [these steps](https://neutralino.js.org/docs/getting-started/using-frontend-libraries).",
-  "main": "main.js",
-  "scripts": {
-    "start": "neu run",
-    "build": "neu build",
-    "copy-assets": "node ../init-assets.js ./",
-    "update": "npx neu update"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "devDependencies": {
-    "@neutralinojs/neu": "^11.4.0"
-  },
-  "dependencies": {
-    "@neutralinojs/lib": "^6.1.0"
-  }
+    "name": "neu-app",
+    "version": "2.0.0.20251230.001",
+    "description": "The default template for a Neutralinojs app. It's possible to use your favorite frontend framework by using [these steps](https://neutralino.js.org/docs/getting-started/using-frontend-libraries).",
+    "main": "main.js",
+    "scripts": {
+        "start": "neu run",
+        "build": "neu build",
+        "copy-assets": "node ../init-assets.js ./",
+        "update": "npx neu update"
+    },
+    "keywords": [],
+    "author": "",
+    "license": "ISC",
+    "devDependencies": {
+        "@neutralinojs/neu": "^11.4.0"
+    },
+    "dependencies": {
+        "@neutralinojs/lib": "^6.1.0"
+    }
 }

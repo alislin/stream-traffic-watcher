@@ -8,12 +8,13 @@ import { loadConfig, saveConfig, getEnabledConfigs, getConfigById, upsertConfig,
 import { Scheduler } from "./src/scheduler.js";
 import "./src/panels/index.js";
 import { calculateTrafficHealth, calculateModelHealth } from "./src/panels/registry.js";
+import { checkAndPerformUpdate, startPeriodicCheck, _readCurrentVersion } from "./src/update.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const dataPath = path.resolve("./");
 
-export function flowServer(opt) {
+export async function flowServer(opt) {
   const hostname = "127.0.0.1";
   const port = opt?.port ?? 23110;
   const wsPort = +port + 1;
@@ -75,6 +76,12 @@ export function flowServer(opt) {
     // 处理 /api/configs 端点
     if (req.url.startsWith("/api/configs")) {
       handleConfigApi(req, res);
+      return;
+    }
+
+    // 处理 /api/version 端点
+    if (req.url === "/api/version") {
+      handleVersionApi(req, res);
       return;
     }
 
@@ -154,6 +161,24 @@ export function flowServer(opt) {
       });
     }
   });
+
+  /**
+   * 处理版本 API 请求
+   * @param {object} req - 请求对象
+   * @param {object} res - 响应对象
+   */
+  function handleVersionApi(req, res) {
+    try {
+      // 检测是否在 Electron 打包环境中运行
+      const isElectron = !!process.resourcesPath;
+      const versionInfo = _readCurrentVersion(isElectron);
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify(versionInfo));
+    } catch (error) {
+      res.writeHead(500, { "Content-Type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify({ error: error.message }));
+    }
+  }
 
   /**
    * 处理配置 API 请求
@@ -466,9 +491,18 @@ export function flowServer(opt) {
   // 启动调度器
   scheduler.start();
 
+  // 启动前检查更新
+  const shouldExit = await checkAndPerformUpdate(process.exit);
+  if (shouldExit) {
+    return;
+  }
+
   server.listen(port, hostname, () => {
     const serviceUrl = `http://${hostname}:${port}/`;
     logger.log(`HTTP Server running at ${serviceUrl}`);
     logger.log(`WebSocket Server running at ws://${hostname}:${wsPort}`);
+
+    // 启动后每 10 分钟定时检查更新
+    startPeriodicCheck(process.exit, 10 * 60 * 1000);
   });
 }

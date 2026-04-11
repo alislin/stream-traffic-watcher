@@ -374,6 +374,12 @@ export function getStatusIcon(status) {
  * @returns {string} 格式化后的状态文本
  */
 export function formatTrayStatus(panelType, data, config) {
+  // 处理错误情况
+  if (!data || data.error) {
+    const icon = getStatusIcon("error");
+    return `${icon} ${config.name}: 离线或错误`;
+  }
+
   switch (panelType) {
     case "traffic": {
       const used = data.used || 0;
@@ -434,7 +440,6 @@ export function getTrayStatusCounts(configs, dataMap) {
       const resetDay = data.resetDay || 1;
       const health = calculateTrafficHealth(used, limit, resetDay);
       if (health.status === "warning" || health.status === "critical") warning++;
-      else if (health.status === "abundant" || health.status === "very-healthy" || health.status === "healthy") normal++;
       else normal++;
     } else if (panel === "model-remain") {
       const modelData = data.models?.[0] || {};
