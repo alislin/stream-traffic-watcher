@@ -52,12 +52,23 @@ const ModelRemainPanelParser = {
     let todayPeriodCount = Object.keys(newPeriods).length;
 
     // 解析每个模型的数据
+    let totalWeeklyUsageCount = 0;
     const models = modelList.map((model) => {
       const modelName = getNestedValue(model, fields.modelName?.field || "model_name") || "未知模型";
+      // 当前周期（interval）
       const startTime = getNestedValue(model, fields.startTime?.field || "start_time");
       const endTime = getNestedValue(model, fields.endTime?.field || "end_time");
       const totalCount = getNestedValue(model, fields.totalCount?.field || "current_interval_total_count") || 0;
       const usageCount = getNestedValue(model, fields.usageCount?.field || "current_interval_usage_count") || 0;
+      // 周周期 (weekly) - 新增
+      const weeklyStartTime = getNestedValue(model, fields.weeklyStartTime?.field || "weekly_start_time");
+      const weeklyEndTime = getNestedValue(model, fields.weeklyEndTime?.field || "weekly_end_time");
+      const weeklyTotalCount = getNestedValue(model, fields.weeklyTotalCount?.field || "current_weekly_total_count") || 0;
+      const weeklyUsageCount = getNestedValue(model, fields.weeklyUsageCount?.field || "current_weekly_usage_count") || 0;
+      const weeklyRemainsTime = getNestedValue(model, fields.weeklyRemainsTime?.field || "weekly_remains_time") || 0;
+
+      // 累加周使用量
+      totalWeeklyUsageCount += weeklyUsageCount || 0;
 
       const periodId = startTime?.toString();
 
@@ -99,6 +110,12 @@ const ModelRemainPanelParser = {
         usageCount,
         remainingCount: usageCount,
         usedCount: totalCount - usageCount,
+        // 周周期数据
+        weeklyStartTime,
+        weeklyEndTime,
+        weeklyTotalCount,
+        weeklyUsageCount,
+        weeklyRemainsTime,
         formatted: {
           startTime: formatTimestamp(startTime),
           endTime: formatTimestamp(endTime),
@@ -116,6 +133,8 @@ const ModelRemainPanelParser = {
       totalModels: models.length,
       dailyUsage,
       todayPeriodCount,
+      // 周周期数据
+      weeklyUsageCount: totalWeeklyUsageCount,
       lastUpdated: new Date().toLocaleString("zh-CN", {
         timeZone: "Asia/Shanghai",
       }),
@@ -168,10 +187,17 @@ const ModelRemainPanelParser = {
       listField: "model_remains",
       fields: {
         modelName: { field: "model_name", type: "value" },
+        // 当前周期（interval）
         startTime: { field: "start_time", type: "value" },
         endTime: { field: "end_time", type: "value" },
         totalCount: { field: "current_interval_total_count", type: "value" },
         usageCount: { field: "current_interval_usage_count", type: "value" },
+        // 周周期 (weekly) - 新增
+        weeklyStartTime: { field: "weekly_start_time", type: "value" },
+        weeklyEndTime: { field: "weekly_end_time", type: "value" },
+        weeklyTotalCount: { field: "current_weekly_total_count", type: "value" },
+        weeklyUsageCount: { field: "current_weekly_usage_count", type: "value" },
+        weeklyRemainsTime: { field: "weekly_remains_time", type: "value" },
       },
     };
   },

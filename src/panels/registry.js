@@ -268,19 +268,41 @@ export function calculateTrafficHealth(used, limit, resetDay) {
 
 /**
  * 计算模型配额可用度（实时计算，不存储）
- * @param {object} model - 模型数据
+ * @param {object} model - 模型数据（包含 start_time, end_time, current_interval_* 字段）
+ * @param {object} options - 可选参数
+ * @param {number} options.weeklyStartTime - 周周期开始时间
+ * @param {number} options.weeklyEndTime - 周周期结束时间
+ * @param {number} options.weeklyTotalCount - 周总配额
+ * @param {number} options.weeklyUsageCount - 周使用量
+ * @param {boolean} options.useWeekly - 是否使用周周期数据计算
  * @returns {object} 可用度信息
  */
-export function calculateModelHealth(model) {
+export function calculateModelHealth(model, options = {}) {
   const { start_time, end_time, current_interval_total_count, current_interval_usage_count } = model;
+  const {
+    weeklyStartTime,
+    weeklyEndTime,
+    weeklyTotalCount: optWeeklyTotalCount,
+    weeklyUsageCount: optWeeklyUsageCount,
+    useWeekly = false,
+  } = options;
 
-  const totalCount = current_interval_total_count || 0;
-  const usageCount = current_interval_usage_count || 0;  // 剩余配额
+  // 解析周周期数据
+  // 支持两种输入格式：从 model 对象读取 或从选项参数读取
+  const weeklyStart = weeklyStartTime || model.weekly_start_time || model.weeklyStartTime || null;
+  const weeklyEnd = weeklyEndTime || model.weekly_end_time || model.weeklyEndTime || null;
+  const weeklyTotalCount = optWeeklyTotalCount || model.weekly_total_count || model.weeklyTotalCount || 0;
+  const weeklyUsageCount = optWeeklyUsageCount || model.weekly_usage_count || model.weeklyUsageCount || 0;
+
+  // 当前周期数据
+  // 支持 start_time/startTime 两种格式
+  const totalCount = current_interval_total_count || model.totalCount || 0;
+  const usageCount = current_interval_usage_count || model.usageCount || 0;  // 剩余配额
   const usedCount = totalCount - usageCount;              // 已使用配额
 
   const now = Date.now();
-  const start = start_time || now;
-  const end = end_time || now;
+  const start = start_time || model.startTime || now;
+  const end = end_time || model.endTime || now;
   const totalDuration = end - start;
   const elapsed = now - start;
   const remaining = end - now;
@@ -351,6 +373,14 @@ export function calculateModelHealth(model) {
     remainingCount: usageCount,
     usedCount,
     totalCount,
+    // 周周期数据
+    weekly: useWeekly ? {
+      startTime: weeklyStart,
+      endTime: weeklyEnd,
+      totalCount: weeklyTotalCount,
+      usageCount: weeklyUsageCount,
+      remainingCount: weeklyTotalCount - weeklyUsageCount,
+    } : null,
   };
 }
 
@@ -386,14 +416,37 @@ export function formatTrayStatus(panelType, data, config) {
     }
     case "model-remain": {
       const modelData = data.models?.[0] || {};
+      // 获取配置选项
+      const displayOptions = config.panelData?.display || {};
+      const showWeekly = displayOptions.showWeekly || false;
+      const useWeeklyHealth = displayOptions.useWeeklyHealth || false;
+
+      // 计算健康度，可选传入周周期数据
       const health = calculateModelHealth({
         start_time: modelData.startTime,
         end_time: modelData.endTime,
         current_interval_total_count: modelData.totalCount,
         current_interval_usage_count: modelData.usageCount,
+      }, {
+        weeklyStartTime: modelData.weeklyStartTime,
+        weeklyEndTime: modelData.weeklyEndTime,
+        weeklyTotalCount: modelData.weeklyTotalCount,
+        weeklyUsageCount: modelData.weeklyUsageCount,
+        useWeekly: useWeeklyHealth,
       });
       const icon = getStatusIcon(health.status);
-      return `${icon} ${config.name}: 剩余 ${health.remainingCount}/${health.totalCount}次 (${health.statusText})`;
+
+      // 构建状态文本
+      let statusText = `${health.remainingCount}/${health.totalCount}次 (${health.statusText})`;
+
+      // 可选显示周使用量
+      if (showWeekly && modelData.weeklyUsageCount !== undefined) {
+        const weeklyUsed = modelData.weeklyUsageCount;
+        const weeklyTotal = modelData.weeklyTotalCount || 0;
+        statusText += `, 周已用 ${weeklyUsed.toLocaleString()}${weeklyTotal > 0 ? `/${weeklyTotal.toLocaleString()}` : ''}`;
+      }
+
+      return `${icon} ${config.name}: ${statusText}`;
     }
     case "simple": {
       const icon = getStatusIcon("normal");
