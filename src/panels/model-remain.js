@@ -22,6 +22,51 @@ function formatTimestamp(timestamp) {
 }
 
 /**
+ * 解析多计量类型（token、字符、图片、语音等）
+ * @param {object} model - 模型数据对象
+ * @param {object} fields - 字段配置
+ * @param {object} panelData - 面板配置
+ * @returns {array} 计量类型数组
+ */
+function parseQuotaTypes(model, fields, panelData) {
+  // 默认计量类型配置
+  const defaultQuotaTypes = [
+    { key: "token", label: "Token", primary: true },
+    { key: "character", label: "字符", primary: false },
+    { key: "image", label: "图片", primary: false },
+    { key: "audio", label: "语音", primary: false },
+  ];
+
+  const configQuotaTypes = panelData?.quotaTypes || defaultQuotaTypes;
+
+  return configQuotaTypes.map((type) => {
+    const key = type.key;
+    const primary = type.primary || false;
+
+    // 获取该类型的字段映射
+    const totalField = fields[`${key}TotalCount`]?.field || fields[`${key}Total`]?.field || `${key}_total`;
+    const usageField = fields[`${key}UsageCount`]?.field || fields[`${key}Usage`]?.field || `${key}_usage`;
+
+    const totalCount = getNestedValue(model, totalField) || 0;
+    const usageCount = getNestedValue(model, usageField) || 0;
+
+    return {
+      key,
+      label: type.label,
+      primary,
+      totalCount,
+      usageCount,
+      remainingCount: usageCount,
+      usedCount: totalCount - usageCount,
+      formatted: {
+        totalCount: totalCount.toLocaleString(),
+        usageCount: usageCount.toLocaleString(),
+      },
+    };
+  }).filter((t) => t.totalCount > 0); // 过滤掉没有数据的类型
+}
+
+/**
  * 模型配额面板解析器
  * 用于处理模型剩余配额数据
  */
@@ -102,6 +147,9 @@ const ModelRemainPanelParser = {
         }
       }
 
+      // 解析多计量类型（支持 token、字符、图片、语音等）
+      const quotaTypes = parseQuotaTypes(model, fields, panelData);
+
       return {
         name: modelName,
         startTime,
@@ -116,6 +164,8 @@ const ModelRemainPanelParser = {
         weeklyTotalCount,
         weeklyUsageCount,
         weeklyRemainsTime,
+        // 多计量类型
+        quotaTypes,
         formatted: {
           startTime: formatTimestamp(startTime),
           endTime: formatTimestamp(endTime),
@@ -198,7 +248,23 @@ const ModelRemainPanelParser = {
         weeklyTotalCount: { field: "current_weekly_total_count", type: "value" },
         weeklyUsageCount: { field: "current_weekly_usage_count", type: "value" },
         weeklyRemainsTime: { field: "weekly_remains_time", type: "value" },
+        // 多计量类型字段
+        tokenTotalCount: { field: "token_total", type: "value" },
+        tokenUsageCount: { field: "token_usage", type: "value" },
+        characterTotalCount: { field: "character_total", type: "value" },
+        characterUsageCount: { field: "character_usage", type: "value" },
+        imageTotalCount: { field: "image_total", type: "value" },
+        imageUsageCount: { field: "image_usage", type: "value" },
+        audioTotalCount: { field: "audio_total", type: "value" },
+        audioUsageCount: { field: "audio_usage", type: "value" },
       },
+      // 默认计量类型配置
+      quotaTypes: [
+        { key: "token", label: "Token", primary: true },
+        { key: "character", label: "字符", primary: false },
+        { key: "image", label: "图片", primary: false },
+        { key: "audio", label: "语音", primary: false },
+      ],
     };
   },
 };

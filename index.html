@@ -252,6 +252,26 @@
         .health-warning { color: #ff9800; }
         .health-critical { color: var(--error-color); }
 
+        /* 多模型折叠展开样式 */
+        .models-expandable {
+            cursor: pointer;
+            margin-top: 5px;
+        }
+        .models-expandable .expand-icon {
+            color: #2196f3;
+            font-size: 12px;
+            padding: 5px 0;
+        }
+        .models-expandable.expanded .expand-icon {
+            display: none;
+        }
+        .models-expandable.expanded .other-models {
+            display: block !important;
+        }
+        .models-expandable .other-models .model-item {
+            display: block;
+        }
+
         /* 可用度进度条背景颜色样式 */
         .health-bar.health-abundant { background: #1b5e20; }
         .health-bar.health-very-healthy { background: #2e7d32; }
@@ -888,6 +908,57 @@
             `;
         }
 
+        // 渲染模型计量类型（支持折叠展开）
+        function renderModelQuotaTypes(model) {
+            const quotaTypes = model.quotaTypes || [];
+            if (quotaTypes.length === 0) {
+                // 兼容旧数据（没有 quotaTypes 时）
+                return `
+                    <div class="data-row">
+                        <span class="data-label">剩余配额</span>
+                        <span class="data-value">${model.formatted?.usageCount || 0} / ${model.formatted?.totalCount || 0}</span>
+                    </div>
+                `;
+            }
+
+            // 分离主类型和其他类型
+            const primaryType = quotaTypes.find(t => t.primary) || quotaTypes[0];
+            const otherTypes = quotaTypes.filter(t => t !== primaryType);
+
+            if (otherTypes.length === 0) {
+                // 只有一个类型时直接显示
+                return `
+                    <div class="data-row">
+                        <span class="data-label">${primaryType.label}</span>
+                        <span class="data-value">${primaryType.formatted?.usageCount || 0} / ${primaryType.formatted?.totalCount || 0}</span>
+                    </div>
+                `;
+            }
+
+            // 计量类型容器，给每个模型一个唯一索引
+            const modelIndex = models.indexOf(model);
+            const otherTypesHtml = otherTypes.map(t => `
+                <div class="quota-type">
+                    <div class="data-row">
+                        <span class="data-label">${t.label}</span>
+                        <span class="data-value">${t.formatted?.usageCount || 0} / ${t.formatted?.totalCount || 0}</span>
+                    </div>
+                </div>
+            `).join('');
+            return `
+                <div class="quota-type primary">
+                    <div class="data-row">
+                        <span class="data-label">${primaryType.label}</span>
+                        <span class="data-value">${primaryType.formatted?.usageCount || 0} / ${primaryType.formatted?.totalCount || 0}</span>
+                    </div>
+                </div>
+                <div class="quota-types-expandable" data-model-index="${modelIndex}" data-expanded="false">
+                    <span class="expand-icon">▼ 还有 ${otherTypes.length} 个类型</span>
+                    <div class="other-types" style="display:none;">${otherTypesHtml}</div>
+                </div>
+            `;
+        }
+
         // 渲染模型配额面板
         function renderModelRemainPanel(container, data) {
             const models = data.models || [];
@@ -902,6 +973,30 @@
                 status: m.health?.status
             })));
 
+            // 默认只显示第一个模型，其他折叠
+            const firstModel = models[0];
+            const otherModels = models.slice(1);
+            const otherModelsHtml = otherModels.map((model, idx) => `
+                <div class="model-item collapsed">
+                    <div class="model-name">${model.name}</div>
+                    <div class="health-bar-container">
+                        <div class="health-bar health-${model.health?.status || 'normal'}"
+                             style="width: ${model.health?.timeProgress || 0}%"></div>
+                    </div>
+                    <div class="data-row">
+                        <span class="data-label">可用度</span>
+                        <span class="data-value health-${model.health?.status || 'normal'}">${model.health?.statusText || 'N/A'} (${model.health?.health || 0}%)</span>
+                    </div>
+                    <div class="data-row">
+                        <span class="data-label">剩余配额</span>
+                        <span class="data-value">${model.formatted?.usageCount || 0} / ${model.formatted?.totalCount || 0}</span>
+                    </div>
+                    <div class="model-meta">
+                        有效期: ${model.formatted?.startTime || '--'} - ${model.formatted?.endTime || '--'}
+                    </div>
+                </div>
+            `).join('');
+
             container.innerHTML = `
                 <div class="data-row">
                     <span class="data-label">今日已用</span>
@@ -911,26 +1006,30 @@
                     <span class="data-label">周期数</span>
                     <span class="data-value">${data.todayPeriodCount || 0}</span>
                 </div>
-                ${models.map(model => `
-                    <div class="model-item">
-                        <div class="model-name">${model.name}</div>
-                        <div class="health-bar-container">
-                            <div class="health-bar health-${model.health?.status || 'normal'}"
-                                 style="width: ${model.health?.timeProgress || 0}%"></div>
-                        </div>
-                        <div class="data-row">
-                            <span class="data-label">可用度</span>
-                            <span class="data-value health-${model.health?.status || 'normal'}">${model.health?.statusText || 'N/A'} (${model.health?.health || 0}%)</span>
-                        </div>
-                        <div class="data-row">
-                            <span class="data-label">剩余配额</span>
-                            <span class="data-value">${model.formatted?.usageCount || 0} / ${model.formatted?.totalCount || 0}</span>
-                        </div>
-                        <div class="model-meta">
-                            有效期: ${model.formatted?.startTime || '--'} - ${model.formatted?.endTime || '--'}
-                        </div>
+                <div class="model-item primary">
+                    <div class="model-name">${firstModel.name}</div>
+                    <div class="health-bar-container">
+                        <div class="health-bar health-${firstModel.health?.status || 'normal'}"
+                             style="width: ${firstModel.health?.timeProgress || 0}%"></div>
                     </div>
-                `).join('')}
+                    <div class="data-row">
+                        <span class="data-label">可用度</span>
+                        <span class="data-value health-${firstModel.health?.status || 'normal'}">${firstModel.health?.statusText || 'N/A'} (${firstModel.health?.health || 0}%)</span>
+                    </div>
+                    <div class="data-row">
+                        <span class="data-label">剩余配额</span>
+                        <span class="data-value">${firstModel.formatted?.usageCount || 0} / ${firstModel.formatted?.totalCount || 0}</span>
+                    </div>
+                    <div class="model-meta">
+                        有效期: ${firstModel.formatted?.startTime || '--'} - ${firstModel.formatted?.endTime || '--'}
+                    </div>
+                </div>
+                ${otherModels.length > 0 ? `
+                    <div class="models-expandable" data-expanded="false">
+                        <div class="expand-icon" data-expand="true">▼ 还有 ${otherModels.length} 个模型</div>
+                        <div class="other-models" style="display:none;">${otherModelsHtml}</div>
+                    </div>
+                ` : ''}
                 <div class="data-row" style="border:none;margin-top:10px;">
                     <span class="data-label" style="font-size:12px;color:#9e9e9e;">更新时间: ${data.lastUpdated || '--'}</span>
                 </div>
@@ -969,6 +1068,43 @@
                 statusEl.innerHTML = '<i class="fas fa-exclamation-circle" style="color: #f44336;"></i>';
             }
         }
+
+        // 事件委托：处理展开/收起
+        document.addEventListener('click', function(e) {
+            const target = e.target;
+            let expandable = target.closest('.models-expandable') || target.closest('.quota-types-expandable');
+
+            if (!expandable) return;
+
+            const wasExpanded = expandable.getAttribute('data-expanded') === 'true';
+            expandable.setAttribute('data-expanded', !wasExpanded);
+
+            if (expandable.classList.contains('models-expandable')) {
+                // 切换其他模型的显示
+                const otherModels = expandable.querySelector('.other-models');
+                if (otherModels) {
+                    otherModels.style.display = wasExpanded ? 'none' : 'block';
+                }
+            } else if (expandable.classList.contains('quota-types-expandable')) {
+                // 切换计量类型
+                const otherTypes = expandable.querySelector('.other-types');
+                if (otherTypes) {
+                    otherTypes.style.display = wasExpanded ? 'none' : 'block';
+                }
+            }
+
+            // 更新图标
+            const icon = expandable.querySelector('.expand-icon');
+            if (icon) {
+                if (expandable.classList.contains('models-expandable')) {
+                    const otherCount = expandable.querySelectorAll('.model-item').length - 1;
+                    icon.textContent = wasExpanded ? `▼ 还有 ${otherCount} 个模型` : '▲ 收起';
+                } else {
+                    const otherCount = expandable.querySelectorAll('.quota-type').length - 1;
+                    icon.textContent = wasExpanded ? `▼ 还有 ${otherCount} 个类型` : '▲ 收起';
+                }
+            }
+        });
 
         // 初始化 WebSocket
         function initWebSocket() {
